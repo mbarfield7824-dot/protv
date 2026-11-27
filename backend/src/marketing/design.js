@@ -9,6 +9,7 @@
 //     glow, animation, reveal, textIn, textOut, shade, background, logo, logoScale },
 //     clips: [{ videoId, sourceTitle, startSeconds, durationSeconds, focusX, label, labelSub }] }   (footage only)
 // Nothing here contains wording: every word comes from the storyboard, which the Administrator edits.
+const { textWidth } = require('./fontMetrics');
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 const NAMED_FILLS = ['white', 'silver', 'blue', 'gold'];
 // 'gold' is a gradient fill drawn by the render worker from portal version marketing-v2 on.
@@ -197,19 +198,20 @@ function strandedLine(text) {
 }
 
 // Even line lengths at the fitted size (no short last line): the longest line never grows, so the text still fits.
-function balanceLines(text) {
+function balanceLines(text, size = 100, spacing = 0) {
   const lines = String(text).split('\n');
   if (lines.length < 2) return text;
   const words = lines.join(' ').split(' ').filter(Boolean);
   const count = lines.length;
-  const longest = Math.max(...lines.map((line) => line.length));
+  const measure = (line) => textWidth(line, size, spacing);
+  const longest = Math.max(...lines.map(measure));
   let best = null;
   const search = (start, left, acc) => {
     if (left === 1) {
       const line = words.slice(start).join(' ');
       if (!line) return;
       const all = [...acc, line];
-      const width = Math.max(...all.map((item) => item.length));
+      const width = Math.max(...all.map(measure));
       if (width <= longest && (!best || width < best.width)) best = { width, lines: all };
       return;
     }
@@ -240,13 +242,13 @@ function textBlock(beat, L, theme, { fitText, CHAR_EM, bottomLimit }) {
     const common = Math.min(...fitted.map((item) => item.size));
     parts.forEach((part) => {
       let fit = fitText(part, common, fitWidth, { maxLines: 3, spacing });
-      let fitted = style.balance ? balanceLines(fit.text) : fit.text;
+      let fitted = style.balance ? balanceLines(fit.text, fit.size, spacing) : fit.text;
       // Balanced segments keep full-size type when even lines work ("THE WAIT / IS OVER."); only a line that still
       // strands a word takes one line fewer at up to 25% smaller type.
       if (style.balance && fit.lines > 1 && (strandedLine(fitted) || fit.lines >= 3)) {
         for (let size = fit.size - 4; size >= Math.round(common * 0.75); size -= 4) {
           const tighter = fitText(part, size, fitWidth, { maxLines: fit.lines - 1, spacing });
-          if (tighter.lines < fit.lines && tighter.size === size) { fit = tighter; fitted = balanceLines(tighter.text); break; }
+          if (tighter.lines < fit.lines && tighter.size === size) { fit = tighter; fitted = balanceLines(tighter.text, tighter.size, spacing); break; }
         }
       }
       items.push({ role: name, text: fitted, size: fit.size, lines: fit.lines, height: Math.round(fit.size * lineHeight * fit.lines), spacing, weight });
@@ -366,7 +368,7 @@ function lowerThirdFor(clip, L, theme, { fitText, CHAR_EM }) {
   const width = L.W - 2 * L.margin - 40;
   const title = fitText(label.toUpperCase(), L.label, width, { maxLines: 2, minSize: 30, spacing: 1 });
   const sub = clip.labelSub || 'NOW STREAMING FREE ON PROtv';
-  const longest = Math.max(...title.text.split('\n').map((line) => line.length * title.size * CHAR_EM), sub.length * L.small * 0.6);
+  const longest = Math.max(...title.text.split('\n').map((line) => textWidth(line, title.size, 1)), sub.length * L.small * 0.6);
   const plateHeight = Math.round(title.size * 1.25 * title.lines + L.small * 1.2 + 36);
   return [
     { type: 'gradient', x: 0, y: L.lowerThirdY - 60, width: L.W, height: L.H - (L.lowerThirdY - 60), from: '#000000', to: '#000000', fromOpacity: 0, toOpacity: 0.65, vertical: true },

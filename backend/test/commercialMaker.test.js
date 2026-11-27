@@ -244,3 +244,17 @@ test('revisions change only what the request mentions', () => {
   const swapped = maker.keepUnmentioned(previous, next, 'Swap the clips and make it gold.');
   assert.deepEqual([swapped.palette, swapped.segments[0].footage, swapped.segments[0].alternate], ['midnight-gold', ['A', 'B'], 1]);
 });
+
+test('lines are planned with the real font widths, so wide capitals never re-wrap in the renderer', () => {
+  const { textWidth } = require('../src/marketing/fontMetrics');
+  // "DOWNLOAD NOW" measures 8.76 em in the worker's renderer; the old 0.64 em average guessed 7.7 em.
+  assert.ok(textWidth('DOWNLOAD NOW', 100) >= 876);
+  for (const format of ['widescreen', 'vertical', 'square']) {
+    const L = planner.layout(format);
+    const width = Math.round((L.W - 2 * L.margin) * 0.88);
+    for (const text of ['DOWNLOAD NOW', 'WOMEN WHO MOVE MOUNTAINS', 'DOWNLOAD PROtv STREAMING TODAY.']) {
+      const fit = planner.fitText(text, L.hero, width, { maxLines: 3, spacing: 4 });
+      for (const line of fit.text.split('\n')) assert.ok(textWidth(line, fit.size, 4) <= width, `${format}: "${line}" overflows`);
+    }
+  }
+});

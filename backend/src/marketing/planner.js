@@ -34,19 +34,21 @@ function layout(format) {
 }
 
 
-// Bold Noto Sans averages ~0.64 em per capital; used to wrap and fit text before it is drawn.
+// Bold Noto Sans averages ~0.64 em per capital (rough sizing only); lines are wrapped and fitted with the font's real
+// character widths so the renderer never re-wraps a planned line.
 const CHAR_EM = 0.64;
+const { textWidth } = require('./fontMetrics');
 function fitText(text, size, width, { maxLines = 2, minSize = 28, spacing = 0 } = {}) {
   const words = String(text).split(/\s+/).filter(Boolean);
   for (let current = size; current >= minSize; current -= 2) {
-    const perLine = Math.max(1, Math.floor(width / (current * CHAR_EM + spacing)));
+    const fits = (line) => textWidth(line, current, spacing) <= width;
     const lines = [];
     for (const word of words) {
       const last = lines[lines.length - 1];
-      if (last && (last + ' ' + word).length <= perLine) lines[lines.length - 1] = `${last} ${word}`;
+      if (last && fits(`${last} ${word}`)) lines[lines.length - 1] = `${last} ${word}`;
       else lines.push(word);
     }
-    if (lines.length <= maxLines && lines.every((line) => line.length <= perLine)) return { text: lines.join('\n'), size: current, lines: lines.length };
+    if (lines.length <= maxLines && lines.every(fits)) return { text: lines.join('\n'), size: current, lines: lines.length };
   }
   return { text: words.join(' '), size: minSize, lines: maxLines };
 }
@@ -71,7 +73,7 @@ function lowerThird(beat, L) {
   const width = L.W - 2 * L.margin - 40;
   const title = fitText(label.toUpperCase(), L.label, width, { maxLines: 2, minSize: 30, spacing: 1 });
   const sub = beat.labelSub || 'NOW STREAMING FREE ON PROtv';
-  const longest = Math.max(...title.text.split('\n').map((line) => line.length * title.size * CHAR_EM), sub.length * L.small * 0.6);
+  const longest = Math.max(...title.text.split('\n').map((line) => textWidth(line, title.size, 1)), sub.length * L.small * 0.6);
   const plateHeight = Math.round(title.size * 1.25 * title.lines + L.small * 1.2 + 36);
   return [
     { type: 'gradient', x: 0, y: L.lowerThirdY - 60, width: L.W, height: L.H - (L.lowerThirdY - 60), from: '#000000', to: '#000000', fromOpacity: 0, toOpacity: 0.65, vertical: true },
