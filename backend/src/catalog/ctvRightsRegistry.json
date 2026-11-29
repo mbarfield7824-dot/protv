@@ -153,6 +153,18 @@
   "rating": "TV-MA",
   "master": "verified"
  },
+ "creator_827b9533-9a57-41cf-8e75-b7c531aa2299": {
+  "kind": "agreement",
+  "title": "REFUSE 2 LOSE",
+  "agreement": "PCL2-F 827b9533 (SignWell, fully executed 2026-11-29T03:08Z)",
+  "signed": "2026-11-29",
+  "ends": "2028-11-28",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
+ },
  "creator_20752565-9909-4c2b-9f53-c9719ca26769": {
   "kind": "agreement",
   "title": "The Lost Camp",
