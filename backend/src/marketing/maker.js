@@ -72,6 +72,7 @@ function systemPrompt() {
     'The request\'s explicit instructions always win (wording, order, length, what to show or avoid).',
     'Truth: use only facts from the request and from the PROtv facts list. Never invent dates, prices, rankings, awards, audience numbers, availability or features. Never use banned claims.',
     'Use only footage titles and image ids from the inventory, written exactly. Badges go in the cta segment; screenshots in product segments.',
+    'When the request is about one specific title, footage may show only that title. If that title is not in the cleared footage list, use no footage at all (cards, artwork or product shots instead); never show another title in its place.',
     'Durations: segments add up to the commercial length; most segments 2-6 seconds; text-heavy segments need time to read.',
     'Return ONE JSON object, no markdown:',
     '{"title": string, "concept": one sentence, "durationSeconds": 15|30|60, "palette": one palette id, "music": {"mood": "warm|cinematic|energetic|suspense|corporate", "bpm": 70-150}, "approach": "graphics|product|artwork|footage|mixed",',
@@ -438,7 +439,55 @@ const estimateUsd = (promptChars, maxTokens = MAX_TOKENS) => Math.round(((Math.c
 const actualUsd = (usage) => Math.round((((usage?.promptTokens || 0) / 1e6) * PRICES.inputPerMillion + ((usage?.completionTokens || 0) / 1e6) * PRICES.outputPerMillion) * 1e5) / 1e5;
 const monthKey = (date) => new Date(date).toISOString().slice(0, 7);
 
+// ---------------------------------------------------------------- the featured title
+// A request about one specific title ("a video for Refuse to Lose movie", "footage of Refuse to Lose") may show only
+// that title. Without cleared footage of it, footage beats become cards: another title's footage never stands in.
+const TITLE_STOP = new Set(['protv', 'protv live', 'live', 'our', 'new', 'the', 'this', 'that', 'my', 'your', 'a', 'an', 'it', 'holiday', 'classic', 'black', 'free', 'more']);
+const TITLE_WORD = /^(?:[A-Z0-9][\w'’&:.!-]*|to|of|the|a|an|and|in|on|at|for|&|2)$/;
+const titleKey = (value) => squash(value).replace(/^the /, '').replace(/\b(to|too|two)\b/g, '2').replace(/\band\b/g, '&').replace(/\s+/g, ' ').trim();
+function subjectTitles(request) {
+  const s = String(request || '');
+  const found = [];
+  const add = (raw, strict) => {
+    const words = String(raw || '').trim().replace(/^the\s+/i, '').split(/\s+/).filter(Boolean);
+    if (!words.length || words.length > 7 || !/^[A-Z0-9]/.test(words[0])) return;
+    if (strict && !words.every((word) => TITLE_WORD.test(word))) return;
+    const name = words.join(' ').replace(/[.,!?;:]+$/, '');
+    if (name.length >= 3 && !TITLE_STOP.has(squash(name))) found.push(name);
+  };
+  for (const m of s.matchAll(/["“]([^"”]{2,60})["”]/g)) add(m[1], false);
+  for (const m of s.matchAll(/\b(?:for|promote|promoting|about|featuring|of|from)\s+((?:the\s+)?[A-Z0-9][^\s]*(?:\s+[^\s]+){0,6}?)\s+(?:movie|film|series|show|premiere|trailer|episode|documentary)\b/g)) add(m[1], true);
+  for (const m of s.matchAll(/\b(?:footage|clips?|scenes?)\s+(?:of|from)\s+((?:the\s+)?[A-Z0-9][^\s.,!?;]*(?:\s+[^\s.,!?;]+){0,6}?)\s*(?=(?:\s+(?:movie|film|series|show))?\s*(?:$|[.,!?;]))/g)) add(m[1], false);
+  return [...new Map(found.map((name) => [titleKey(name), name])).values()];
+}
+function featuredGuard(plan, requestText, footage = []) {
+  const subjects = subjectTitles(requestText);
+  const usesFootage = plan.segments.some((segment) => segment.visual === 'footage');
+  if (!subjects.length || !usesFootage) return { plan, check: null };
+  const match = (name) => footage.find((item) => titleKey(item.title) === titleKey(name))
+    || footage.find((item) => { const a = titleKey(item.title), b = titleKey(name); return a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)); });
+  const cleared = subjects.map(match).filter(Boolean);
+  const missing = subjects.filter((name) => !match(name));
+  const allowed = new Set(cleared.map((item) => item.title));
+  let replaced = 0;
+  const segments = plan.segments.map((segment) => {
+    if (segment.visual !== 'footage') return segment;
+    const kept = (segment.footage || []).filter((title) => allowed.has(title));
+    if (kept.length === (segment.footage || []).length) return segment;
+    replaced += 1;
+    if (kept.length) return { ...segment, footage: kept };
+    const { footage: _dropped, alternate: _alt, ...rest } = segment;
+    return { ...rest, visual: 'card', hero: rest.hero || rest.headline ? rest.hero : String(plan.title || '').toUpperCase().slice(0, 100) };
+  });
+  if (!replaced) return { plan, check: null };
+  const text = missing.length && !cleared.length
+    ? `Footage: ${missing.join(', ')} has no cleared footage on PROtv yet (it must be published on PROtv and cleared first), so ${replaced} footage beat(s) became text cards. No other title's footage was used.`
+    : `Footage: limited to ${[...allowed].join(', ')}, the title this commercial is about; other titles were removed from ${replaced} beat(s).`;
+  return { plan: { ...plan, segments, approach: segments.some((segment) => segment.visual === 'footage') ? plan.approach : (plan.approach === 'footage' ? 'graphics' : plan.approach) }, check: { level: 'warning', text } };
+}
+
 module.exports = {
+  subjectTitles, featuredGuard,
   PRICES, MONTHLY_CAP_USD, MAX_TOKENS, PALETTES, FACTS, MakerError,
   systemPrompt, userPrompt, repairPrompt, parsePlan, claimProblems, critique, listedMessages, hierarchy, wordsOverFootage, keepUnmentioned, timeSegments, frameScore, candidateTimes, direct, strandedLine, labelCheck,
   estimateUsd, actualUsd, monthKey,

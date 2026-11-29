@@ -522,9 +522,13 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     const durationSeconds = DURATIONS.includes(Number(input.durationSeconds)) ? Number(input.durationSeconds) : null;
     const ctx = await makerContext();
     const user = maker.userPrompt({ request: prompt, durationSeconds, footage: ctx.footage, images: ctx.images, today: stamp().slice(0, 10) });
-    const { plan, problems, cost } = await makerPlan(maker.systemPrompt(), user, ctx, prompt, { durationSeconds });
+    const answer = await makerPlan(maker.systemPrompt(), user, ctx, prompt, { durationSeconds });
+    const { problems, cost } = answer;
+    const guard = maker.featuredGuard(answer.plan, prompt, ctx.footage);
+    const plan = guard.plan;
     const moments = await momentsFor(plan, ctx.footage);
     const built = maker.direct(plan, { ...ctx, moments });
+    if (guard.check) built.checks.push(guard.check);
     const created = await createCommercial({ category: 'custom', templateId: 'custom', durationSeconds: plan.durationSeconds, title: plan.title, objective: plan.concept, storyboard: built.storyboard, theme: built.theme, branding: built.branding, music: built.music, destinations: ['live', 'social'] }, actor);
     const state = {
       prompt, plan, concept: plan.concept, approach: plan.approach, palette: plan.palette, checks: [claimCheck(problems), ...built.checks], moments: Object.fromEntries(moments),
@@ -546,9 +550,11 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     const sources = [commercial.maker.prompt, ...earlier, message].join(' ');
     const answer = await makerPlan(maker.systemPrompt(), user, ctx, sources, { requestText: message });
     const { problems, cost } = answer;
-    const plan = maker.keepUnmentioned(commercial.maker.plan, answer.plan, message);
+    const guard = maker.featuredGuard(maker.keepUnmentioned(commercial.maker.plan, answer.plan, message), sources, ctx.footage);
+    const plan = guard.plan;
     const moments = await momentsFor(plan, ctx.footage, commercial.maker.moments);
     const built = maker.direct(plan, { ...ctx, moments });
+    if (guard.check) built.checks.push(guard.check);
     if (plan.durationSeconds !== commercial.durationSeconds) await store.put('commercials', id, { ...commercial, durationSeconds: plan.durationSeconds });
     const updated = await updateStoryboard(id, built.storyboard, actor, { theme: built.theme, branding: built.branding, music: built.music, title: plan.title });
     const state = {

@@ -258,3 +258,25 @@ test('lines are planned with the real font widths, so wide capitals never re-wra
     }
   }
 });
+
+test('a commercial about one title never shows another title\'s footage', () => {
+  assert.deepEqual(maker.subjectTitles('Create Video for Refuse to Lose movie in the PROtv catalog'), ['Refuse to Lose']);
+  assert.deepEqual(maker.subjectTitles('You have footage of the thirst but it should be footage of Refuse to lose'), ['Refuse to lose']);
+  assert.deepEqual(maker.subjectTitles('Holiday spot: show our movies and series, all free'), []);
+  assert.deepEqual(maker.subjectTitles('Create a 30 s promo for the PROtv app showing a movie'), []);
+  assert.deepEqual(maker.subjectTitles('Promote PROtv LIVE with clips from our originals'), []);
+  const footage = [{ title: 'The Lost Camp' }, { title: 'Aunt Tut' }];
+  const plan = { title: 'Refuse to Lose on PROtv', approach: 'mixed', segments: [{ visual: 'card', hero: 'REFUSE TO LOSE' }, { visual: 'footage', hero: '', headline: '', footage: ['The Lost Camp'], alternate: 1 }] };
+  // Not cleared yet: the footage beat becomes a card with words, and the check says why.
+  const blocked = maker.featuredGuard(plan, 'Create Video for Refuse to Lose movie', footage);
+  assert.equal(blocked.plan.segments[1].visual, 'card');
+  assert.equal(blocked.plan.segments[1].footage, undefined);
+  assert.equal(blocked.plan.segments[1].hero, 'REFUSE TO LOSE ON PROTV');
+  assert.match(blocked.check.text, /Refuse to Lose has no cleared footage.*No other title's footage was used/);
+  // Cleared under a different spelling ("2" for "to"): only that title stays.
+  const cleared = maker.featuredGuard({ ...plan, segments: [{ visual: 'footage', footage: ['The Lost Camp', 'REFUSE 2 LOSE'] }] }, 'Create Video for Refuse to Lose movie', [...footage, { title: 'REFUSE 2 LOSE' }]);
+  assert.deepEqual(cleared.plan.segments[0].footage, ['REFUSE 2 LOSE']);
+  // "The" is optional, and a catalogue promo with no named title is untouched.
+  assert.equal(maker.featuredGuard(plan, 'A commercial for Lost Camp film', footage).check, null);
+  assert.equal(maker.featuredGuard(plan, 'Show our movies, all free on PROtv', footage).check, null);
+});
