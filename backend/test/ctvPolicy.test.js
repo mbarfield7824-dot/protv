@@ -85,7 +85,7 @@ test('open licences: version must be verified; holds always win', () => {
 
 test('the registry is complete and well formed for every connected-TV title on record', () => {
   const ids = Object.keys(registry);
-  assert.equal(ids.length, 41); // 41st: REFUSE 2 LOSE (PCL2-F, signed 2026-11-29)
+  assert.equal(ids.length, 42); // 41st: REFUSE 2 LOSE (PCL2-F, signed 2026-11-29); 42nd: Dread Heads S1E1 (PCL2-S, signed 2026-11-30)
   for (const [id, entry] of Object.entries(registry)) {
     assert.ok(['agreement', 'public-domain', 'open-licence'].includes(entry.kind), id);
     assert.ok(['WORLDWIDE', 'US'].includes(entry.territory), id);
