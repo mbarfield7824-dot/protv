@@ -310,3 +310,12 @@ test('without measured frames, clips of one title are spread out instead of repe
   assert.equal(new Set(clips.map((clip) => clip.startSeconds)).size, clips.length, 'every clip starts at a different moment');
   assert.ok(clips.every((clip) => clip.label === 'Mr. Ceasefire' && clip.labelSub === 'OFFICIAL TRAILER'));
 });
+
+test('a short trailer with few strong frames still gives every clip its own moment', () => {
+  const footage = [{ id: 'trailer:show', title: 'Mr. Ceasefire', trailer: true, creator: true, duration: 130, conditions: ['title-on-screen'], labelSub: 'OFFICIAL TRAILER' }];
+  const plan = maker.parsePlan({ title: 'Mr. Ceasefire', palette: 'midnight-gold', segments: [{ visual: 'footage', purpose: 'Trailer', seconds: 12, energy: 'build', footage: ['Mr. Ceasefire'], hero: 'PREMIERE' }, { visual: 'cta', purpose: 'CTA', seconds: 3, energy: 'calm', hero: 'WATCH FREE' }] }, { footage, images: [] }, { durationSeconds: 15 });
+  const moments = new Map([['trailer:show', [103, 100, 62, 14, 105].map((t, index) => ({ t, score: 9 - index, luma: 90 }))]]);
+  const starts = maker.direct(plan, { footage, images: [], moments }).storyboard.flatMap((beat) => beat.clips || []).map((clip) => clip.startSeconds);
+  assert.equal(starts.length, 4);
+  for (const [index, start] of starts.entries()) for (const other of starts.slice(index + 1)) assert.ok(Math.abs(start - other) > 10, `${start} and ${other} are too close`);
+});

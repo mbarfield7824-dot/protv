@@ -339,10 +339,19 @@ function clipsFor(segment, seconds, { footage, moments, used }) {
     const item = titles[index % titles.length];
     const ranked = (moments.get(item.id) || []).filter((moment) => moment.score >= 0);
     const taken = used.get(item.id) || [];
-    const free = ranked.filter((moment) => taken.every((time) => Math.abs(time - moment.t) > 40));
+    // Clips of one title stay apart (40 s, or a twelfth of a short trailer); never the same moment twice.
+    const gap = Math.min(40, Math.max(3, (Number(item.duration) || 0) / 12));
+    const apart = (time) => taken.every((other) => Math.abs(other - time) > gap);
+    const distance = (time) => Math.min(...taken.map((other) => Math.abs(other - time)), Infinity);
+    const free = ranked.filter((moment) => apart(moment.t));
+    const farthest = [...ranked].sort((x, y) => distance(y.t) - distance(x.t))[0];
     // Unmeasured (thumbnails unavailable): spread the clips across the title instead of repeating one moment.
-    const spread = candidateTimes(item).filter((time) => taken.every((other) => Math.abs(other - time) > Math.min(40, (Number(item.duration) || 0) / 12)));
-    const pick = free[Math.min(free.length - 1, segment.alternate || 0)] || ranked[0] || { t: spread[Math.min(spread.length - 1, 4)] ?? candidateTimes(item)[4], luma: 90 };
+    const spread = candidateTimes(item).filter(apart);
+    const usable = new Map(ranked.map((moment) => [moment.t, moment]));
+    const fresh = spread.find((time) => !ranked.length || usable.has(time) || !(moments.get(item.id) || []).some((moment) => moment.t === time && moment.score < 0));
+    const pick = free[Math.min(free.length - 1, segment.alternate || 0)]
+      || (fresh !== undefined ? { t: fresh, luma: usable.get(fresh)?.luma ?? 90 } : null)
+      || farthest || { t: candidateTimes(item)[4], luma: 90 };
     used.set(item.id, [...taken, pick.t]);
     const limit = (Number(item.excerptUntil) || Number(item.duration)) - length - 1;
     const startSeconds = Math.max(0, Math.min(Math.round(pick.t - length / 2), Math.floor(limit)));
