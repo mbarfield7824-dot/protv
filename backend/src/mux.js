@@ -134,13 +134,15 @@ function requirePlaybackSigning() {
   }
 }
 
-async function signPlayback(playbackId, duration = 0, type = 'video') {
+// A signed thumbnail carries its options (time, width) inside the token; Mux ignores them in the query string.
+async function signPlayback(playbackId, duration = 0, type = 'video', params = undefined) {
   requirePlaybackSigning();
   return mux.jwt.signPlaybackId(playbackId, {
     keyId: process.env.MUX_SIGNING_KEY_ID,
     keySecret: process.env.MUX_SIGNING_PRIVATE_KEY,
     type: type === 'thumbnail' ? 'thumbnail' : 'video',
     expiration: `${Math.max(3600, Math.ceil(Number(duration) || 0) + 900)}s`,
+    ...(type === 'thumbnail' && params ? { params: Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])) } : {}),
   });
 }
 

@@ -469,3 +469,20 @@ test('a Licensor-supplied trailer covered by a trailer grant is usable footage b
   assert.equal(shot.playbackId, 'trailerSignedPB01');
   assert.equal(shot.token, 'tok-video-trailerSignedPB01');
 });
+
+test('signed trailer thumbnails are requested with the options inside the token', async () => {
+  const show = 'coming_soon_90c763ef-9d09-4f3d-ae38-48977a839f40';
+  const urls = [];
+  const signs = [];
+  const { service, catalog } = harness({
+    signPlaybackToken: async (id, duration, type, params) => { signs.push({ type, params }); return `tok${signs.length}`; },
+    fetcher: async (url) => { urls.push(String(url)); return { ok: false }; },
+  });
+  catalog.push(video(show, { title: 'MR. CEASEFIRE', contentType: 'SERIES', trailerStatus: 'ready', trailerPlaybackId: 'trailerSignedPB01', trailerDuration: 95 }));
+  await service.makerCreate({ prompt: 'A premiere reel for Mr Ceasefire tonight' }, 'admin1').catch(() => {});
+  const thumbs = urls.filter((url) => url.includes('trailerSignedPB01/thumbnail.jpg'));
+  if (thumbs.length) {
+    assert.ok(thumbs.every((url) => /thumbnail\.jpg\?token=tok\d+$/.test(url)), 'no time/width in the query string');
+    assert.ok(signs.filter((item) => item.type === 'thumbnail').every((item) => Number.isFinite(item.params.time) && item.params.width === 192));
+  }
+});

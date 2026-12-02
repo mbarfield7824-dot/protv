@@ -300,3 +300,13 @@ test('a known title is recognised however the request is phrased, and the montag
   assert.ok(times[0] >= 4 && times.at(-1) <= 86);
   assert.match(maker.userPrompt({ request, footage, images: [], today: '2026-12-02' }), /Mr\. Ceasefire \(official trailer supplied by the creator; upcoming PROtv original premiere\)/);
 });
+
+test('without measured frames, clips of one title are spread out instead of repeating one moment', () => {
+  const footage = [{ id: 'trailer:show', title: 'Mr. Ceasefire', trailer: true, creator: true, duration: 95, conditions: ['title-on-screen'], labelSub: 'OFFICIAL TRAILER' }];
+  const plan = maker.parsePlan({ title: 'Mr. Ceasefire', palette: 'midnight-gold', segments: [{ visual: 'footage', purpose: 'Trailer', seconds: 10, energy: 'build', footage: ['Mr. Ceasefire'], hero: 'PREMIERE' }, { visual: 'cta', purpose: 'CTA', seconds: 5, energy: 'calm', hero: 'WATCH FREE' }] }, { footage, images: [] }, { durationSeconds: 15 });
+  const { storyboard } = maker.direct(plan, { footage, images: [], moments: new Map() });
+  const clips = storyboard.flatMap((beat) => beat.clips || []);
+  assert.ok(clips.length >= 3);
+  assert.equal(new Set(clips.map((clip) => clip.startSeconds)).size, clips.length, 'every clip starts at a different moment');
+  assert.ok(clips.every((clip) => clip.label === 'Mr. Ceasefire' && clip.labelSub === 'OFFICIAL TRAILER'));
+});

@@ -340,7 +340,9 @@ function clipsFor(segment, seconds, { footage, moments, used }) {
     const ranked = (moments.get(item.id) || []).filter((moment) => moment.score >= 0);
     const taken = used.get(item.id) || [];
     const free = ranked.filter((moment) => taken.every((time) => Math.abs(time - moment.t) > 40));
-    const pick = free[Math.min(free.length - 1, segment.alternate || 0)] || ranked[0] || { t: candidateTimes(item)[4], luma: 90 };
+    // Unmeasured (thumbnails unavailable): spread the clips across the title instead of repeating one moment.
+    const spread = candidateTimes(item).filter((time) => taken.every((other) => Math.abs(other - time) > Math.min(40, (Number(item.duration) || 0) / 12)));
+    const pick = free[Math.min(free.length - 1, segment.alternate || 0)] || ranked[0] || { t: spread[Math.min(spread.length - 1, 4)] ?? candidateTimes(item)[4], luma: 90 };
     used.set(item.id, [...taken, pick.t]);
     const limit = (Number(item.excerptUntil) || Number(item.duration)) - length - 1;
     const startSeconds = Math.max(0, Math.min(Math.round(pick.t - length / 2), Math.floor(limit)));

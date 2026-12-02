@@ -45,7 +45,7 @@ const text = (value, max = 2000) => (typeof value === 'string' ? value.trim().sl
 const etLabel = (at) => new Date(at).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/:00(?= [AP]M)/, '') + ' ET';
 const slug = (value) => String(value || '').normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '').slice(0, 30);
 
-function createMarketingService({ store, portal, loadCatalog, linearStore = null, linearService = null, mux = null, signPlaybackToken = (playbackId, duration, type) => require('../mux').signPlayback(playbackId, duration, type), now = () => Date.now(), fetcher = fetch, audit = async () => {}, imageSecret = () => process.env.PROTV_PUBLISHING_SECRET || '', siteBase = () => process.env.PUBLIC_SITE_URL || 'https://watchprotv.com' } = {}) {
+function createMarketingService({ store, portal, loadCatalog, linearStore = null, linearService = null, mux = null, signPlaybackToken = (playbackId, duration, type, params) => require('../mux').signPlayback(playbackId, duration, type, params), now = () => Date.now(), fetcher = fetch, audit = async () => {}, imageSecret = () => process.env.PROTV_PUBLISHING_SECRET || '', siteBase = () => process.env.PUBLIC_SITE_URL || 'https://watchprotv.com' } = {}) {
   const at = () => new Date(now());
   const stamp = () => at().toISOString();
   async function log(actor, action, message, details = {}) {
@@ -494,8 +494,9 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
       for (let index = 0; index < times.length; index += 8) {
         measured.push(...(await Promise.all(times.slice(index, index + 8).map(async (t) => {
           try {
-            const signed = item.signedPlayback ? `&token=${encodeURIComponent(await signPlaybackToken(item.muxPlaybackId, 0, 'thumbnail'))}` : '';
-            const response = await fetcher(`https://image.mux.com/${encodeURIComponent(item.muxPlaybackId)}/thumbnail.jpg?time=${t}&width=192${signed}`, { signal: AbortSignal.timeout(8000) });
+            // Signed sources carry the thumbnail options inside the token.
+            const query = item.signedPlayback ? `token=${encodeURIComponent(await signPlaybackToken(item.muxPlaybackId, 0, 'thumbnail', { time: t, width: 192 }))}` : `time=${t}&width=192`;
+            const response = await fetcher(`https://image.mux.com/${encodeURIComponent(item.muxPlaybackId)}/thumbnail.jpg?${query}`, { signal: AbortSignal.timeout(8000) });
             if (!response.ok) return null;
             const stats = await sharp(Buffer.from(await response.arrayBuffer())).stats();
             const [r, g, b] = stats.channels;
