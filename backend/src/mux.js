@@ -134,12 +134,12 @@ function requirePlaybackSigning() {
   }
 }
 
-async function signPlayback(playbackId, duration = 0) {
+async function signPlayback(playbackId, duration = 0, type = 'video') {
   requirePlaybackSigning();
   return mux.jwt.signPlaybackId(playbackId, {
     keyId: process.env.MUX_SIGNING_KEY_ID,
     keySecret: process.env.MUX_SIGNING_PRIVATE_KEY,
-    type: 'video',
+    type: type === 'thumbnail' ? 'thumbnail' : 'video',
     expiration: `${Math.max(3600, Math.ceil(Number(duration) || 0) + 900)}s`,
   });
 }

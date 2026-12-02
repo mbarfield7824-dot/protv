@@ -45,7 +45,7 @@ const text = (value, max = 2000) => (typeof value === 'string' ? value.trim().sl
 const etLabel = (at) => new Date(at).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/:00(?= [AP]M)/, '') + ' ET';
 const slug = (value) => String(value || '').normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '').slice(0, 30);
 
-function createMarketingService({ store, portal, loadCatalog, linearStore = null, linearService = null, mux = null, now = () => Date.now(), fetcher = fetch, audit = async () => {}, imageSecret = () => process.env.PROTV_PUBLISHING_SECRET || '', siteBase = () => process.env.PUBLIC_SITE_URL || 'https://watchprotv.com' } = {}) {
+function createMarketingService({ store, portal, loadCatalog, linearStore = null, linearService = null, mux = null, signPlaybackToken = (playbackId, duration, type) => require('../mux').signPlayback(playbackId, duration, type), now = () => Date.now(), fetcher = fetch, audit = async () => {}, imageSecret = () => process.env.PROTV_PUBLISHING_SECRET || '', siteBase = () => process.env.PUBLIC_SITE_URL || 'https://watchprotv.com' } = {}) {
   const at = () => new Date(now());
   const stamp = () => at().toISOString();
   async function log(actor, action, message, details = {}) {
@@ -57,7 +57,19 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     const saved = await store.get('settings', 'studio');
     return { ...structuredClone(DEFAULT_SETTINGS), ...(saved || {}), ads: { ...DEFAULT_SETTINGS.ads, ...(saved?.ads || {}) }, ai: { ...DEFAULT_SETTINGS.ai, ...(saved?.ai || {}) }, aiVideo: { ...DEFAULT_SETTINGS.aiVideo, ...(saved?.aiVideo || {}) } };
   }
-  async function catalogMap() { return new Map((await loadCatalog()).map((video) => [video.id, video])); }
+  // The catalog plus each Licensor-supplied trailer covered by a trailer grant (rights.TRAILER_GRANTS), as its own title.
+  async function marketingCatalog() { const records = await loadCatalog(); return [...records, ...rights.trailerFootage(records)]; }
+  async function catalogMap() { return new Map((await marketingCatalog()).map((video) => [video.id, video])); }
+  // Signed-only sources (trailers) need a short-lived token for the render worker and the editor preview.
+  async function tokensFor(storyboard, videos) {
+    const tokens = new Map();
+    for (const shot of design.footageShots(storyboard || [])) {
+      const video = videos.get(shot.videoId);
+      if (!video?.signedPlayback || tokens.has(shot.videoId)) continue;
+      tokens.set(shot.videoId, { playbackId: video.muxPlaybackId, token: await signPlaybackToken(video.muxPlaybackId, Number(video.duration) || 0, 'video') });
+    }
+    return tokens;
+  }
 
   // ---------------------------------------------------------------- real programming data
   // The LIVE master schedule as viewers will see it. A slot is promotable only if the channel itself would play it
@@ -78,10 +90,10 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     }).filter((item) => includeUnplayable || item.playable);
   }
   async function eligibleFootage({ destination = 'social', network = false } = {}) {
-    const videos = await loadCatalog();
+    const videos = await marketingCatalog();
     return videos.map((video) => ({ video, decision: rights.footageClearance(video, { destination, network, now: at() }) }))
-      .filter((item) => item.decision.allowed && item.video.muxPlaybackId && Number(item.video.duration) > 60)
-      .map(({ video, decision }) => ({ id: video.id, title: video.title, contentType: video.contentType, duration: Number(video.duration), poster: video.posterUrl || video.thumbnailUrl || '', muxPlaybackId: video.muxPlaybackId, genre: video.genre || video.category || '', creator: video.id.startsWith('creator_'), scope: decision.scope, conditions: decision.conditions, basis: decision.basis, excerptUntil: rights.excerptWindow(video).to }));
+      .filter((item) => item.decision.allowed && item.video.muxPlaybackId && Number(item.video.duration) > (rights.isTrailer(item.video) ? 8 : 60))
+      .map(({ video, decision }) => ({ id: video.id, title: video.title, contentType: video.contentType, duration: Number(video.duration), poster: video.posterUrl || video.thumbnailUrl || '', muxPlaybackId: video.muxPlaybackId, genre: video.genre || video.category || '', creator: video.id.startsWith('creator_') || rights.isTrailer(video), trailer: rights.isTrailer(video), signedPlayback: Boolean(video.signedPlayback), ...(rights.isTrailer(video) ? { labelSub: 'OFFICIAL TRAILER' } : {}), scope: decision.scope, conditions: decision.conditions, basis: decision.basis, excerptUntil: rights.excerptWindow(video).to }));
   }
 
   // ---------------------------------------------------------------- campaigns
@@ -150,7 +162,7 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     if (category === 'network') {
       const picks = Array.isArray(input.picks) && input.picks.length >= 11 ? input.picks : null;
       if (!picks) {
-        const pool = (await eligibleFootage({ destination: 'social', network: true })).filter((item) => item.creator && item.contentType !== 'EPISODE');
+        const pool = (await eligibleFootage({ destination: 'social', network: true })).filter((item) => item.creator && !item.trailer && item.contentType !== 'EPISODE');
         if (pool.length < 4) throw new MarketingError('Not enough cleared creator footage for a network spot.');
         const ordered = [...pool].sort((a, b) => (a.scope === 'title-and-protv' ? -1 : 0) - (b.scope === 'title-and-protv' ? -1 : 0));
         const chosen = [];
@@ -345,7 +357,7 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
   // Cleared footage for template clips: grants that also cover marketing PROtv come first (no label needed); every
   // other creator excerpt carries its title on screen. Start points spread through the allowed window (never the end).
   async function clipPicker(videos) {
-    const pool = (await eligibleFootage({ destination: 'social', network: true })).filter((item) => item.creator && item.contentType !== 'EPISODE');
+    const pool = (await eligibleFootage({ destination: 'social', network: true })).filter((item) => item.creator && !item.trailer && item.contentType !== 'EPISODE');
     if (!pool.length) throw new MarketingError('No cleared creator footage is available for marketing.');
     const ordered = [...pool].sort((a, b) => (a.scope === 'title-and-protv' ? -1 : 0) - (b.scope === 'title-and-protv' ? -1 : 0));
     return (index) => {
@@ -387,7 +399,8 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
       commercial = { id: 'cm_preview', title: text(input.title, 120) || 'Preview', category: 'custom', durationSeconds, tone: 'network', storyboard: design.sanitizeStoryboard(input.storyboard, { durationSeconds }), theme: design.sanitizeTheme(input.theme || {}), branding: design.sanitizeBranding(input.branding || {}), music: design.sanitizeMusic(input.music || {}) };
     } catch (error) { throw asMarketingError(error); }
     let plan;
-    try { plan = planner.renderPlan(commercial, format, { destination: format === 'widescreen' ? 'live' : 'social', videos, images: await imageMap(commercial.storyboard) }); } catch (error) { throw new MarketingError(error.message); }
+    const tokens = await tokensFor(commercial.storyboard, videos);
+    try { plan = planner.renderPlan(commercial, format, { destination: format === 'widescreen' ? 'live' : 'social', videos, tokens, images: await imageMap(commercial.storyboard) }); } catch (error) { throw new MarketingError(error.message); }
     return { plan, rightsCheck: checkRights(commercial, videos), script: planner.scriptFor(commercial) };
   }
   // ---------------------------------------------------------------- image library (badges, screenshots, logos)
@@ -463,9 +476,11 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     return { json: result.json, usage: result.usage, estimateUsd: estimate, actualUsd: actual };
   }
   async function makerContext() {
-    const footage = (await eligibleFootage({ destination: 'social', network: true })).sort((a, b) => Number(b.creator) - Number(a.creator));
+    const footage = (await eligibleFootage({ destination: 'social', network: true })).sort((a, b) => Number(b.trailer) - Number(a.trailer) || Number(b.creator) - Number(a.creator));
     const images = (await store.list('images', { limit: 200 })).map(({ data: _data, ...rest }) => rest);
-    return { footage, images };
+    // Every title a request might name, so a commercial about one title never borrows another's footage.
+    const titles = [...new Set((await loadCatalog()).flatMap((video) => [video.title, video.seriesTitle]).filter((name) => typeof name === 'string' && name.trim()))];
+    return { footage, images, titles };
   }
   // Ranked moments of each title, measured from Mux thumbnails (exposure, detail); kept with the draft for revisions.
   async function momentsFor(plan, footage, known = {}) {
@@ -479,7 +494,8 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
       for (let index = 0; index < times.length; index += 8) {
         measured.push(...(await Promise.all(times.slice(index, index + 8).map(async (t) => {
           try {
-            const response = await fetcher(`https://image.mux.com/${encodeURIComponent(item.muxPlaybackId)}/thumbnail.jpg?time=${t}&width=192`, { signal: AbortSignal.timeout(8000) });
+            const signed = item.signedPlayback ? `&token=${encodeURIComponent(await signPlaybackToken(item.muxPlaybackId, 0, 'thumbnail'))}` : '';
+            const response = await fetcher(`https://image.mux.com/${encodeURIComponent(item.muxPlaybackId)}/thumbnail.jpg?time=${t}&width=192${signed}`, { signal: AbortSignal.timeout(8000) });
             if (!response.ok) return null;
             const stats = await sharp(Buffer.from(await response.arrayBuffer())).stats();
             const [r, g, b] = stats.channels;
@@ -499,7 +515,7 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     calls.push(await aiCall(system, user));
     let plan = parse(calls[0].json);
     let problems = maker.claimProblems(plan, sources);
-    const review = maker.critique(plan, requestText, ctx.footage);
+    const review = maker.critique(plan, requestText, ctx.footage, ctx.titles);
     if (problems.length || review.length) {
       calls.push(await aiCall(system, `${user}\n\nYour plan: ${JSON.stringify(plan)}\n\n${maker.repairPrompt([...problems, ...review])}`));
       const repaired = parse(calls[1].json);
@@ -524,7 +540,7 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     const user = maker.userPrompt({ request: prompt, durationSeconds, footage: ctx.footage, images: ctx.images, today: stamp().slice(0, 10) });
     const answer = await makerPlan(maker.systemPrompt(), user, ctx, prompt, { durationSeconds });
     const { problems, cost } = answer;
-    const guard = maker.featuredGuard(answer.plan, prompt, ctx.footage);
+    const guard = maker.featuredGuard(answer.plan, prompt, ctx.footage, ctx.titles);
     const plan = guard.plan;
     const moments = await momentsFor(plan, ctx.footage);
     const built = maker.direct(plan, { ...ctx, moments });
@@ -550,7 +566,7 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     const sources = [commercial.maker.prompt, ...earlier, message].join(' ');
     const answer = await makerPlan(maker.systemPrompt(), user, ctx, sources, { requestText: message });
     const { problems, cost } = answer;
-    const guard = maker.featuredGuard(maker.keepUnmentioned(commercial.maker.plan, answer.plan, message), sources, ctx.footage);
+    const guard = maker.featuredGuard(maker.keepUnmentioned(commercial.maker.plan, answer.plan, message), sources, ctx.footage, ctx.titles);
     const plan = guard.plan;
     const moments = await momentsFor(plan, ctx.footage, commercial.maker.moments);
     const built = maker.direct(plan, { ...ctx, moments });
@@ -582,7 +598,7 @@ function createMarketingService({ store, portal, loadCatalog, linearStore = null
     const renders = { ...commercial.renders };
     for (const format of formats.filter((item) => planner.FORMATS[item])) {
       const destination = format === 'widescreen' && commercial.destinations.includes('live') ? 'live' : 'social';
-      const plan = planner.renderPlan(commercial, format, { destination, videos, images: await imageMap(commercial.storyboard) });
+      const plan = planner.renderPlan(commercial, format, { destination, videos, tokens: await tokensFor(commercial.storyboard, videos), images: await imageMap(commercial.storyboard) });
       const job = await portal.submitRender(plan);
       renders[format] = { jobId: plan.id, status: job.status, progress: job.progress, destination, submittedAt: stamp(), validation: null, asset: null, error: '', labels: maker.labelCheck(plan) };
     }

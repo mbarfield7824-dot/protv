@@ -73,6 +73,7 @@ function systemPrompt() {
     'Truth: use only facts from the request and from the PROtv facts list. Never invent dates, prices, rankings, awards, audience numbers, availability or features. Never use banned claims.',
     'Use only footage titles and image ids from the inventory, written exactly. Badges go in the cta segment; screenshots in product segments.',
     'When the request is about one specific title, footage may show only that title. If that title is not in the cleared footage list, use no footage at all (cards, artwork or product shots instead); never show another title in its place.',
+    'A footage title marked "official trailer" is the creator\'s own trailer for that title: when the request is about that title or mentions its trailer, build the footage from it. It is an upcoming premiere, so never say it is already streaming.',
     'Durations: segments add up to the commercial length; most segments 2-6 seconds; text-heavy segments need time to read.',
     'Return ONE JSON object, no markdown:',
     '{"title": string, "concept": one sentence, "durationSeconds": 15|30|60, "palette": one palette id, "music": {"mood": "warm|cinematic|energetic|suspense|corporate", "bpm": 70-150}, "approach": "graphics|product|artwork|footage|mixed",',
@@ -84,7 +85,9 @@ function systemPrompt() {
 }
 
 function inventory({ footage, images }) {
-  const titles = footage.slice(0, 30).map((item) => `- ${item.title} (${item.creator ? 'PROtv original' : 'classic film, public domain'}, ${item.contentType === 'EPISODE' ? 'episode' : String(item.contentType || 'title').toLowerCase()}${item.genre ? `, ${item.genre}` : ''})`);
+  const titles = footage.slice(0, 30).map((item) => (item.trailer
+    ? `- ${item.title} (official trailer supplied by the creator; upcoming PROtv original premiere${item.genre ? `, ${item.genre}` : ''})`
+    : `- ${item.title} (${item.creator ? 'PROtv original' : 'classic film, public domain'}, ${item.contentType === 'EPISODE' ? 'episode' : String(item.contentType || 'title').toLowerCase()}${item.genre ? `, ${item.genre}` : ''})`));
   const library = images.slice(0, 30).map((image) => `- ${image.id}: ${image.name} (${image.kind}, ${image.height > image.width * 1.2 ? 'portrait' : image.width > image.height * 1.2 ? 'landscape' : 'square'})`);
   return [
     'PROtv facts:', ...FACTS.map((fact) => `- ${fact}`),
@@ -195,12 +198,20 @@ function listedMessages(request) {
 }
 const squash = (value) => norm(value).replace(/[^a-z0-9&%]+/g, ' ').trim();
 const WANTS_CLASSICS = /\b(classic|vintage|retro|old[- ]school|nostalgi|black[- ]and[- ]white|golden age|public domain)/i;
-function critique(plan, request, footage = []) {
+function critique(plan, request, footage = [], known = []) {
   const problems = [];
+  const subjects = subjectTitles(request, known);
+  const subjectFootage = subjects.map((name) => featuredMatch(name, footage)).filter(Boolean);
   const classics = new Set(footage.filter((item) => !item.creator).map((item) => item.title));
   const usedClassics = [...new Set(plan.segments.flatMap((segment) => segment.footage || []).filter((title) => classics.has(title)))];
   if (usedClassics.length && !WANTS_CLASSICS.test(request)) problems.push(`The montage uses classic public-domain films (${usedClassics.join(', ')}). For a PROtv promotion use PROtv originals instead.`);
-  if (WANTS_FOOTAGE.test(request) && !plan.segments.some((segment) => segment.visual === 'footage')) problems.push('The request asks to show real PROtv content, but the plan has no footage segment. Add one (2-3 varied cleared titles) where the message is about the content.');
+  if (subjects.length) {
+    // A commercial about one title shows only that title: never pad it with others.
+    const allowed = new Set(subjectFootage.map((item) => item.title));
+    const others = [...new Set(plan.segments.flatMap((segment) => segment.footage || []).filter((title) => !allowed.has(title)))];
+    if (others.length) problems.push(`The request is about ${subjects.join(', ')}. Footage may show only ${allowed.size ? [...allowed].join(', ') : 'that title (none is cleared, so use cards, artwork or product shots)'}; remove ${others.join(', ')}.`);
+    if (allowed.size && WANTS_FOOTAGE.test(request) && !plan.segments.some((segment) => segment.visual === 'footage')) problems.push(`The request asks for footage. Add footage segments using ${[...allowed].join(', ')}.`);
+  } else if (WANTS_FOOTAGE.test(request) && !plan.segments.some((segment) => segment.visual === 'footage')) problems.push('The request asks to show real PROtv content, but the plan has no footage segment. Add one (2-3 varied cleared titles) where the message is about the content.');
   const messages = listedMessages(request);
   for (const message of messages) {
     const wanted = squash(message);
@@ -309,6 +320,11 @@ function frameScore({ luma, spread, sharpness = 0 }) {
 }
 function candidateTimes(item, count = 16) {
   const duration = Number(item.duration) || 0;
+  // A trailer is already a cut of its best moments: sample all of it except the opening and end cards.
+  if (item.trailer) {
+    const from = Math.max(1, duration * 0.04), to = Math.max(from + 1, duration * 0.86);
+    return Array.from({ length: count }, (_, index) => Math.round((from + ((to - from) * (index + 0.5)) / count) * 10) / 10);
+  }
   const lo = Math.max(20, duration * 0.05);
   const hi = Math.max(lo + 30, Math.min((Number(item.excerptUntil) || duration * 0.6) - 10, duration * 0.95));
   return Array.from({ length: count }, (_, index) => Math.round(lo + ((hi - lo) * (index + 0.5)) / count));
@@ -328,7 +344,7 @@ function clipsFor(segment, seconds, { footage, moments, used }) {
     used.set(item.id, [...taken, pick.t]);
     const limit = (Number(item.excerptUntil) || Number(item.duration)) - length - 1;
     const startSeconds = Math.max(0, Math.min(Math.round(pick.t - length / 2), Math.floor(limit)));
-    const clip = { videoId: item.id, sourceTitle: item.title, startSeconds, durationSeconds: length, focusX: 0.5, label: (item.conditions || []).includes('title-on-screen') ? item.title : '' };
+    const clip = { videoId: item.id, sourceTitle: item.title, startSeconds, durationSeconds: length, focusX: 0.5, label: (item.conditions || []).includes('title-on-screen') ? item.title : '', ...(item.labelSub ? { labelSub: item.labelSub } : {}) };
     return { clip, luma: pick.luma ?? 90 };
   });
 }
@@ -445,9 +461,15 @@ const monthKey = (date) => new Date(date).toISOString().slice(0, 7);
 const TITLE_STOP = new Set(['protv', 'protv live', 'live', 'our', 'new', 'the', 'this', 'that', 'my', 'your', 'a', 'an', 'it', 'holiday', 'classic', 'black', 'free', 'more']);
 const TITLE_WORD = /^(?:[A-Z0-9][\w'’&:.!-]*|to|of|the|a|an|and|in|on|at|for|&|2)$/;
 const titleKey = (value) => squash(value).replace(/^the /, '').replace(/\b(to|too|two)\b/g, '2').replace(/\band\b/g, '&').replace(/\s+/g, ' ').trim();
-function subjectTitles(request) {
+// Known titles named anywhere in the request, however it is phrased ("reel for Mr Ceasefire tonight").
+const knownKey = (value) => squash(value).replace(/\b(to|too|two)\b/g, '2').replace(/\band\b/g, '&').replace(/\s+/g, ' ').trim();
+function knownMentions(request, known = []) {
+  const text = ` ${knownKey(request)} `;
+  return known.filter((name) => { const key = knownKey(name); return key.length >= 5 && !TITLE_STOP.has(key) && text.includes(` ${key} `); });
+}
+function subjectTitles(request, known = []) {
   const s = String(request || '');
-  const found = [];
+  const found = [...knownMentions(s, known)];
   const add = (raw, strict) => {
     const words = String(raw || '').trim().replace(/^the\s+/i, '').split(/\s+/).filter(Boolean);
     if (!words.length || words.length > 7 || !/^[A-Z0-9]/.test(words[0])) return;
@@ -460,12 +482,15 @@ function subjectTitles(request) {
   for (const m of s.matchAll(/\b(?:footage|clips?|scenes?)\s+(?:of|from)\s+((?:the\s+)?[A-Z0-9][^\s.,!?;]*(?:\s+[^\s.,!?;]+){0,6}?)\s*(?=(?:\s+(?:movie|film|series|show))?\s*(?:$|[.,!?;]))/g)) add(m[1], false);
   return [...new Map(found.map((name) => [titleKey(name), name])).values()];
 }
-function featuredGuard(plan, requestText, footage = []) {
-  const subjects = subjectTitles(requestText);
+function featuredMatch(name, footage) {
+  return footage.find((item) => titleKey(item.title) === titleKey(name))
+    || footage.find((item) => { const a = titleKey(item.title), b = titleKey(name); return a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)); });
+}
+function featuredGuard(plan, requestText, footage = [], known = []) {
+  const subjects = subjectTitles(requestText, known);
   const usesFootage = plan.segments.some((segment) => segment.visual === 'footage');
   if (!subjects.length || !usesFootage) return { plan, check: null };
-  const match = (name) => footage.find((item) => titleKey(item.title) === titleKey(name))
-    || footage.find((item) => { const a = titleKey(item.title), b = titleKey(name); return a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)); });
+  const match = (name) => featuredMatch(name, footage);
   const cleared = subjects.map(match).filter(Boolean);
   const missing = subjects.filter((name) => !match(name));
   const allowed = new Set(cleared.map((item) => item.title));
@@ -487,7 +512,7 @@ function featuredGuard(plan, requestText, footage = []) {
 }
 
 module.exports = {
-  subjectTitles, featuredGuard,
+  subjectTitles, featuredGuard, knownMentions,
   PRICES, MONTHLY_CAP_USD, MAX_TOKENS, PALETTES, FACTS, MakerError,
   systemPrompt, userPrompt, repairPrompt, parsePlan, claimProblems, critique, listedMessages, hierarchy, wordsOverFootage, keepUnmentioned, timeSegments, frameScore, candidateTimes, direct, strandedLine, labelCheck,
   estimateUsd, actualUsd, monthKey,

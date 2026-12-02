@@ -447,3 +447,25 @@ test('restarts and outages: no late claim, a lost claim becomes needs-check (nev
   assert.ok(!queue.items.some((item) => item.id === lost.id), 'never offered again');
   assert.ok((await service.alerts()).some((alert) => alert.kind === 'post-needs-check' && alert.postId === lost.id));
 });
+
+test('a Licensor-supplied trailer covered by a trailer grant is usable footage before release, with a signed token for the renderer', async () => {
+  const rights = require('../src/marketing/rights');
+  const show = 'coming_soon_90c763ef-9d09-4f3d-ae38-48977a839f40';
+  const signed = [];
+  const { service, catalog } = harness({ signPlaybackToken: async (id, duration, type) => { signed.push({ id, type }); return `tok-${type}-${id}`; } });
+  catalog.push(video(show, { title: 'MR. CEASEFIRE', contentType: 'SERIES', duration: 0, muxPlaybackId: '', trailerStatus: 'ready', trailerPlaybackId: 'trailerSignedPB01', trailerDuration: 95 }));
+  catalog.push(video('coming_soon_no_grant', { title: 'Other', contentType: 'SERIES', trailerStatus: 'ready', trailerPlaybackId: 'otherPB0000001', trailerDuration: 80 }));
+  const footage = rights.trailerFootage(catalog);
+  assert.deepEqual(footage.map((item) => item.id), [`trailer:${show}`], 'only a trailer with a grant on record');
+  const decision = rights.footageClearance(footage[0], { destination: 'social', now: new Date('2026-12-02T12:00:00Z') });
+  assert.equal(decision.allowed, true);
+  assert.ok(decision.conditions.includes('title-on-screen'));
+  assert.equal(rights.footageClearance(footage[0], { destination: 'social', now: new Date('2026-11-20T12:00:00Z') }).allowed, false, 'not before the agreement');
+  assert.equal(rights.excerptWindow(footage[0]).to, 95, 'a trailer has no ending to protect');
+  const storyboard = [{ kind: 'footage', purpose: 'Trailer', clips: [{ videoId: `trailer:${show}`, sourceTitle: 'Mr. Ceasefire', startSeconds: 10, durationSeconds: 5, label: 'Mr. Ceasefire', labelSub: 'OFFICIAL TRAILER' }] }, { kind: 'card', purpose: 'End', text: { hero: 'TONIGHT 8 PM ET' }, durationSeconds: 10 }];
+  const preview = await service.previewPlan({ storyboard, durationSeconds: 15, format: 'widescreen' });
+  assert.deepEqual(preview.rightsCheck, []);
+  const shot = preview.plan.shots.find((item) => item.kind === 'footage');
+  assert.equal(shot.playbackId, 'trailerSignedPB01');
+  assert.equal(shot.token, 'tok-video-trailerSignedPB01');
+});

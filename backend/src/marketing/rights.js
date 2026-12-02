@@ -35,6 +35,37 @@ const MAX_EXCERPT_FRACTION = 0.6;
 const MAX_SECONDS_PER_TITLE = 90;
 const DESTINATIONS = ['live', 'website', 'social', 'paid'];
 
+// Trailers and teasers a Licensor supplied, keyed by the catalog record that carries the trailer (trailerPlaybackId).
+// A trailer may be used before the title is released: it is promotional material made for that purpose, so the
+// "no ending" window does not apply to it, but the 90-second limit does and the title is always on screen.
+const TRAILER_GRANTS = Object.freeze({
+  'coming_soon_90c763ef-9d09-4f3d-ae38-48977a839f40': { title: 'Mr. Ceasefire', scope: 'title', signed: '2026-11-26', ends: '2028-11-25', territory: 'WORLDWIDE', clause: 'Mr. Ceasefire PCL2-S 697928bc s.7.1 (fully executed 2026-11-26): trailers and teasers, including vertical and captioned social cut-downs, to promote the licensed material, PROtv Channels and the PROtv Properties, including social media and paid advertising' },
+});
+const TRAILER_PREFIX = 'trailer:';
+const isTrailer = (video) => String(video?.id || '').startsWith(TRAILER_PREFIX);
+
+// Pseudo-titles for the Marketing Studio: one per catalog record whose ready trailer is covered by a grant above.
+function trailerFootage(records = []) {
+  return records.filter((record) => TRAILER_GRANTS[record.id] && record.trailerStatus === 'ready' && record.trailerPlaybackId)
+    .map((record) => ({
+      ...record, id: `${TRAILER_PREFIX}${record.id}`, trailerOf: record.id, title: TRAILER_GRANTS[record.id].title, contentType: 'TRAILER',
+      duration: Number(record.trailerDuration) || 0, muxPlaybackId: record.trailerPlaybackId, signedPlayback: true, approvalStatus: 'approved',
+    }));
+}
+
+function trailerClearance(video, { destination, now }) {
+  const deny = [];
+  const grant = TRAILER_GRANTS[video.trailerOf || String(video.id).slice(TRAILER_PREFIX.length)];
+  if (!DESTINATIONS.includes(destination)) deny.push('unknown-destination');
+  if (!grant) { deny.push('no-trailer-grant-on-record'); return { allowed: false, deny, conditions: [], basis: '', territory: 'WORLDWIDE', scope: 'title' }; }
+  if (rightsHeld(video)) deny.push('rights-hold');
+  if (day(now) < grant.signed) deny.push('before-term');
+  if (grant.ends && day(now) > grant.ends) deny.push('term-expired');
+  const conditions = [`max-${MAX_SECONDS_PER_TITLE}s`, 'title-on-screen', 'trailer'];
+  if (grant.territory === 'US' && destination !== 'live') conditions.push('target-us-only');
+  return { allowed: deny.length === 0, deny, conditions, basis: grant.clause, territory: grant.territory, scope: grant.scope };
+}
+
 const day = (date) => date.toISOString().slice(0, 10);
 
 // One decision for one title, use and destination. `video` is the catalog record (for runtime and holds).
@@ -48,6 +79,7 @@ function footageClearance(video, { destination = 'social', network = false, now 
   let territory = 'WORLDWIDE';
   let scope = 'title';
   if (!video || !id) { deny.push('no-title'); return result(); }
+  if (isTrailer(video)) return trailerClearance(video, { destination, now });
   if (!DESTINATIONS.includes(destination)) deny.push('unknown-destination');
   if (rightsHeld(video)) deny.push('rights-hold');
   if (deviceAppHeld(video) && destination !== 'website') deny.push('device-app-hold');
@@ -86,6 +118,7 @@ function footageClearance(video, { destination = 'social', network = false, now 
 // The latest second an excerpt may come from (no endings), given the title's running time.
 function excerptWindow(video) {
   const duration = Number(video?.duration) || 0;
+  if (isTrailer(video)) return { from: 0, to: Math.max(0, Math.floor(duration)) };
   return { from: 0, to: Math.max(0, Math.floor(duration * MAX_EXCERPT_FRACTION)) };
 }
 
@@ -108,4 +141,4 @@ function checkShots(shots, videos, { destination, network = false, now = new Dat
   return problems;
 }
 
-module.exports = { PROMOTION_GRANTS, MAX_EXCERPT_FRACTION, MAX_SECONDS_PER_TITLE, footageClearance, excerptWindow, checkShots };
+module.exports = { PROMOTION_GRANTS, TRAILER_GRANTS, TRAILER_PREFIX, isTrailer, trailerFootage, MAX_EXCERPT_FRACTION, MAX_SECONDS_PER_TITLE, footageClearance, excerptWindow, checkShots };

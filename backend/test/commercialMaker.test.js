@@ -280,3 +280,23 @@ test('a commercial about one title never shows another title\'s footage', () => 
   assert.equal(maker.featuredGuard(plan, 'A commercial for Lost Camp film', footage).check, null);
   assert.equal(maker.featuredGuard(plan, 'Show our movies, all free on PROtv', footage).check, null);
 });
+
+test('a known title is recognised however the request is phrased, and the montage is never padded with other titles', () => {
+  const known = ['Mr. Ceasefire', 'The Thirst', 'The Lost Camp', 'Aunt Tut', 'REFUSE 2 LOSE'];
+  const request = 'Create a nice cinematic premier reel for Mr Ceasefire tonight at 8pm EST oon PROtv. you can use the trailer he provided as some footage.';
+  assert.deepEqual(maker.subjectTitles(request, known), ['Mr. Ceasefire']);
+  assert.deepEqual(maker.subjectTitles('quench your thirst with free movies', known), [], 'a title is matched only as its full name');
+  assert.deepEqual(maker.subjectTitles('promo for refuse to lose', known), ['REFUSE 2 LOSE']);
+  const footage = [{ title: 'Mr. Ceasefire', creator: true, trailer: true }, { title: 'The Lost Camp', creator: true }, { title: 'The Thirst', creator: true }];
+  const padded = { title: 'Mr. Ceasefire', segments: [{ visual: 'card', hero: 'TONIGHT' }, { visual: 'footage', footage: ['The Lost Camp', 'The Thirst', 'Mr. Ceasefire'] }] };
+  const review = maker.critique(padded, request, footage, known);
+  assert.ok(review.some((problem) => /about Mr\. Ceasefire.*remove The Lost Camp, The Thirst/.test(problem)));
+  assert.ok(!review.some((problem) => /2-3 varied/.test(problem)), 'never asks for other titles when the request names one');
+  const noFootage = maker.critique({ title: 'x', segments: [{ visual: 'card', hero: 'TONIGHT' }] }, request, footage, known);
+  assert.ok(noFootage.some((problem) => /Add footage segments using Mr\. Ceasefire/.test(problem)));
+  assert.deepEqual(maker.featuredGuard(padded, request, footage, known).plan.segments[1].footage, ['Mr. Ceasefire']);
+  // A creator trailer is sampled across its whole length (minus opening and end cards), and labelled as a trailer.
+  const times = maker.candidateTimes({ trailer: true, duration: 100 });
+  assert.ok(times[0] >= 4 && times.at(-1) <= 86);
+  assert.match(maker.userPrompt({ request, footage, images: [], today: '2026-12-02' }), /Mr\. Ceasefire \(official trailer supplied by the creator; upcoming PROtv original premiere\)/);
+});
