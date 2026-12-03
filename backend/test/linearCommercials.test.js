@@ -317,3 +317,15 @@ test('the Administrator can watch a draft spot before approving it; nothing airs
   await assert.rejects(service.previewCreative('missing'), /not found/);
   assert.equal(store.creatives.get('d1').status, 'draft', 'watching does not approve');
 });
+
+test('a short countdown can fill an exact gap in seconds, still ending on the program start', async () => {
+  const rights = { 'title_iron-1': confirmed };
+  const { service } = setup({ videos: [heldEpisode()], creatives: [], rights });
+  const program = await service.createEntry({ videoId: 'iron-1', programType: 'premiere', startAtLocal: '2026-12-03T20:05' }, 'admin');
+  await assert.rejects(service.addCountdown(program.id, { seconds: 90 }, 'admin'), /120 to 1800 seconds/);
+  await assert.rejects(service.addCountdown(program.id, { seconds: 219.5 }, 'admin'), /120 to 1800 seconds/);
+  const countdown = await service.addCountdown(program.id, { seconds: 219 }, 'admin');
+  assert.equal(countdown.startAt, '2026-12-04T01:01:21.000Z');
+  assert.equal(countdown.endAt, '2026-12-04T01:05:00.000Z');
+  assert.equal(countdown.durationSeconds, 219);
+});

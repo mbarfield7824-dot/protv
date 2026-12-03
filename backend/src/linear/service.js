@@ -1227,8 +1227,13 @@ function createLinearService({
     const program = await store.getEntry(String(programEntryId || ''));
     if (!program) throw new LinearNotFoundError('Schedule entry not found.');
     if (program.kind !== 'program') throw new LinearValidationError('Countdowns lead into a program.');
-    const minutes = Number(input.minutes);
-    if (!COUNTDOWN_MINUTES.includes(minutes)) throw new LinearValidationError(`A countdown lasts ${COUNTDOWN_MINUTES.join(', ')} minutes.`);
+    // A short countdown may fill an exact gap (for example from the end of one premiere to the next): `seconds`, 2-30 min.
+    const exactSeconds = input.seconds === undefined ? null : Number(input.seconds);
+    if (exactSeconds !== null && (!Number.isInteger(exactSeconds) || exactSeconds < 120 || exactSeconds > 1800)) {
+      throw new LinearValidationError('A countdown set in seconds lasts 120 to 1800 seconds.');
+    }
+    const minutes = exactSeconds !== null ? Math.max(2, Math.round(exactSeconds / 60)) : Number(input.minutes);
+    if (exactSeconds === null && !COUNTDOWN_MINUTES.includes(minutes)) throw new LinearValidationError(`A countdown lasts ${COUNTDOWN_MINUTES.join(', ')} minutes.`);
     const artworkUrl = text(input.artworkUrl, 1000);
     if (artworkUrl) {
       let url;
@@ -1237,7 +1242,7 @@ function createLinearService({
         throw new LinearValidationError('Use PROtv artwork (watchprotv.com, PROtv storage or Mux images) for the countdown.');
       }
     }
-    const durationSeconds = minutes * 60;
+    const durationSeconds = exactSeconds !== null ? exactSeconds : minutes * 60;
     const startAt = new Date(Date.parse(program.startAt) - durationSeconds * 1000).toISOString();
     if (Date.parse(startAt) <= now()) throw new LinearValidationError('It is too late to add a countdown of that length before this program.');
     const siblings = await store.listEntries(new Date(Date.parse(startAt) - 3_600_000).toISOString(), program.startAt);
