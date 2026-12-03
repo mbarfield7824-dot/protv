@@ -591,5 +591,17 @@
    "music": "Alexander Laszlo score; no renewal tied to this film found",
    "copy": "original American International Pictures print"
   }
+ },
+ "creator_388cb134-45c2-4ad7-bfb5-afb450f702f0": {
+  "kind": "agreement",
+  "title": "YOU GOT 24hrs 2 LIVE",
+  "agreement": "PCL2-F 388cb134 (SignWell c79fcbef, fully executed 2026-12-03T00:43Z)",
+  "signed": "2026-12-03",
+  "ends": "2028-12-02",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
  }
 }
