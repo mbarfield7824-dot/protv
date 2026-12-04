@@ -134,6 +134,9 @@ function publicationResult(video) {
   };
 }
 
+// A durable poster image (an uploaded PROtv poster or other image), not an auto-generated Mux video frame.
+const isPoster = (url) => typeof url === 'string' && /^https:\/\//i.test(url) && !/^https:\/\/image\.mux\.com\//i.test(url);
+
 class CreatorEpisodeService {
   constructor({ creatorAgentOrigin, publishingSecret = '', dependencies }) {
     this.origin = creatorAgentOrigin;
@@ -217,7 +220,28 @@ class CreatorEpisodeService {
     if (result.status !== 'published' || !payload.seriesProfile) return result;
     const video = await this.dependencies.getCreatorEpisode(stored.creatorEpisodeId);
     const note = video && isReleased(video) ? await this.seriesRecords.sync(payload, video) : null;
+    // A first release can create the show record (and copy its poster) only after the episode is out; apply it now.
+    if (video && isReleased(video) && !isPoster(video.posterUrl)) {
+      const poster = await this.showPoster(video);
+      if (poster) await this.dependencies.updateCreatorEpisode(video.id, video, { posterUrl: poster, thumbnailUrl: poster }).catch(() => false);
+    }
     return note ? { ...result, message: `${result.message} ${note}` } : result;
+  }
+
+  // The artwork an episode tile shows: its own poster when one was set, otherwise its show's poster. Never throws.
+  async showPoster(video) {
+    if (isPoster(video.posterUrl)) return video.posterUrl;
+    if (typeof this.dependencies.getAllVideos !== 'function') return null;
+    try {
+      const keys = [video.creatorSeriesProjectId, video.seriesId].filter(Boolean);
+      if (!keys.length) return null;
+      const show = (await this.dependencies.getAllVideos()).find((record) => record.contentType === 'SERIES' && isPoster(record.posterUrl)
+        && keys.some((key) => record.id === `coming_soon_${key}` || record.id === `creator_series_${key}`
+          || record.creatorSeriesProjectId === key || record.comingSoonProjectId === key));
+      return show ? show.posterUrl : null;
+    } catch {
+      return null;
+    }
   }
 
   async releaseEpisode({ release }, stored) {
@@ -230,9 +254,12 @@ class CreatorEpisodeService {
     if (!playbackId) throw new Error('Mux did not create a playback ID.');
     const releasedAt = new Date().toISOString();
     const frame = `https://image.mux.com/${playbackId}/thumbnail.jpg?width=1280&time=${Math.round((asset.duration || 0) * 0.1)}`;
+    // Episode tiles and PROtv LIVE show the show poster; the video frame is kept as the wide hero image.
+    const poster = await this.showPoster(video);
     const updates = {
       status: 'ready', approvalStatus: 'approved', releaseStatus: 'published', muxPlaybackId: playbackId,
-      duration: Math.round(asset.duration || video.duration || 0), thumbnailUrl: frame, heroImageUrl: frame,
+      duration: Math.round(asset.duration || video.duration || 0), thumbnailUrl: poster || frame, heroImageUrl: frame,
+      ...(poster ? { posterUrl: poster } : {}),
       releaseAt: release.releaseAt, releaseTimeZone: release.timeZone || null, releasedAt,
       firstReleasedAt: video.firstReleasedAt || releasedAt, firetvCleared: release.firetvCleared === true,
       approvedBy: video.creatorEpisodeAuthorization.actorId, approvedAt: releasedAt,

@@ -42,8 +42,9 @@ const past = () => ({ kind: 'scheduled', releaseAt: new Date(Date.now() - 1000).
 
 // Mirrors the Firestore transactions and Mux behaviour used by the service.
 function harness() {
-  const docs = new Map(); const assets = new Map(); const calls = { created: 0, playbackAdded: 0, deleted: 0 };
+  const docs = new Map(); const assets = new Map(); const calls = { created: 0, playbackAdded: 0, deleted: 0 }; const shows = [];
   const dependencies = {
+    getAllVideos: async () => [...shows, ...docs.values()],
     getCreatorEpisode: async (id) => { const doc = docs.get(`creator_episode_${id}`); return doc ? { ...doc } : null; },
     claimCreatorEpisode: async (id, data, now, token) => {
       const claim = claimEpisode(docs.get(`creator_episode_${id}`) || null, data, now, token);
@@ -75,7 +76,7 @@ function harness() {
     },
     logAdminEvent: async () => {},
   };
-  return { docs, assets, calls, service: new CreatorPublishingService({ creatorAgentOrigin: ORIGIN, publishingSecret: 'secret', dependencies }) };
+  return { docs, assets, calls, shows, service: new CreatorPublishingService({ creatorAgentOrigin: ORIGIN, publishingSecret: 'secret', dependencies }) };
 }
 
 const finishProcessing = (h) => { for (const asset of h.assets.values()) asset.status = 'ready'; };
@@ -123,6 +124,35 @@ test('release creates one public ID, is idempotent, and makes the episode visibl
   assert.equal(doc.muxPlaybackId, 'pb1');
   assert.match(doc.thumbnailUrl, /^https:\/\/image\.mux\.com\/pb1\/thumbnail\.jpg/);
   assert.equal(browse([doc], { view: 'all' }).length, 1);
+});
+
+test('a released episode shows its show poster on tiles and PROtv LIVE, keeping the video frame as the hero', async () => {
+  const h = harness();
+  h.shows.push({ id: `creator_series_${projectId}`, contentType: 'SERIES', creatorSeriesProjectId: projectId, posterUrl: 'https://watchprotv.com/api/posters/creator-show.png' });
+  await h.service.execute(payload('episode_publishing'));
+  finishProcessing(h);
+  await h.service.execute(payload('episode_release', 1, { release: past() }));
+  const doc = h.docs.get(`creator_episode_${uuid(101)}`);
+  assert.equal(doc.thumbnailUrl, 'https://watchprotv.com/api/posters/creator-show.png');
+  assert.equal(doc.posterUrl, 'https://watchprotv.com/api/posters/creator-show.png');
+  assert.match(doc.heroImageUrl, /^https:\/\/image\.mux\.com\/pb1\//);
+});
+
+test('an episode keeps its own poster at release, and a video frame never counts as a poster', async () => {
+  const h = harness();
+  h.shows.push({ id: `creator_series_${projectId}`, contentType: 'SERIES', creatorSeriesProjectId: projectId, posterUrl: 'https://image.mux.com/x/thumbnail.jpg' });
+  await h.service.execute(payload('episode_publishing'));
+  finishProcessing(h);
+  const id = `creator_episode_${uuid(101)}`;
+  h.docs.set(id, { ...h.docs.get(id), posterUrl: 'https://watchprotv.com/api/posters/title-episode.png' });
+  await h.service.execute(payload('episode_release', 1, { release: past() }));
+  assert.equal(h.docs.get(id).thumbnailUrl, 'https://watchprotv.com/api/posters/title-episode.png');
+  const other = harness(); other.shows.push(h.shows[0]);
+  await other.service.execute(payload('episode_publishing'));
+  finishProcessing(other);
+  await other.service.execute(payload('episode_release', 1, { release: past() }));
+  assert.match(other.docs.get(id).thumbnailUrl, /^https:\/\/image\.mux\.com\/pb1\//);
+  assert.equal(other.docs.get(id).posterUrl, undefined);
 });
 
 test('a retry after an interrupted release reuses the playback ID already created', async () => {

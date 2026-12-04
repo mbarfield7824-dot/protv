@@ -241,7 +241,8 @@ function publicItem(entry, video, state) {
       text(video.episodeTitle || video.title, 200),
     ].filter(Boolean).join(' · ') : (video.year ? String(video.year) : ''),
     description: text(video.description, 600),
-    artworkUrl: video.heroImageUrl || video.thumbnailUrl || video.posterUrl || '',
+    // Episodes show their show poster (set on the episode at release); films keep the wide hero image.
+    artworkUrl: (episode ? video.posterUrl || video.heroImageUrl || video.thumbnailUrl : video.heroImageUrl || video.thumbnailUrl || video.posterUrl) || '',
     maturityRating: video.maturityRating || video.ageRating || '',
   };
 }
