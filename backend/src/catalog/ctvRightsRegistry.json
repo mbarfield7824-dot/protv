@@ -603,5 +603,17 @@
   "signer": "confirmed",
   "rating": null,
   "master": "verified"
+ },
+ "creator_e3c77cb5-bf97-4c41-a866-970a81aef145": {
+  "kind": "agreement",
+  "title": "Killer's Touch",
+  "agreement": "PCL2-F e3c77cb5 (SignWell ed6067a4, fully executed 2026-12-03T03:16Z)",
+  "signed": "2026-12-03",
+  "ends": "2028-12-02",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
  }
 }
