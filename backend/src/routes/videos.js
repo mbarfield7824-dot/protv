@@ -332,6 +332,22 @@ router.patch('/admin/:id/verify', verifyAdmin, async (req, res) => {
 // ADMIN: Send an existing catalog entry's authorized source file to Mux.
 // This keeps the original catalog record and lets the normal status endpoint
 // attach the playback ID as soon as Mux finishes processing it.
+// POST /videos/admin/:id/replace-master - swap a published Creator film's master for a newer Creator Portal upload.
+router.post('/admin/:id/replace-master', verifyAdmin, express.json({ limit: '16kb' }), async (req, res) => {
+  const { replaceCreatorMaster } = require('../integrations/creatorMasterReplacement');
+  const mux = require('../mux');
+  try {
+    const result = await replaceCreatorMaster({
+      getVideoById, updateVideo, getAsset: mux.getAsset, getPlaybackId: mux.getPlaybackId,
+      addPublicPlaybackId: mux.addPublicPlaybackId,
+      logAdminEvent: (event) => require('../adminBot/adminAudit').logAdminEvent(event),
+    }, { ...(req.body || {}), videoId: req.params.id }, req.user.uid);
+    res.set('Cache-Control', 'no-store').json(result);
+  } catch (error) {
+    res.status(error.status || 500).set('Cache-Control', 'no-store').json({ error: error.status ? error.message : 'The master could not be replaced.' });
+  }
+});
+
 router.post('/admin/:id/ingest', verifyAdmin, async (req, res) => {
   try {
     const video = await getVideoById(req.params.id);
