@@ -11,6 +11,7 @@
 const registry = require('./ctvRightsRegistry.json');
 const { rightsHeld, deviceAppHeld } = require('./rightsHolds');
 const { inUnitedStates } = require('./territory');
+const { rightsEntryFor } = require('./creatorRightsGrant');
 
 // Store age classification each app is published under. Unknown is denied for rated content above the lowest bar.
 const PLATFORMS = Object.freeze({
@@ -41,7 +42,8 @@ function evaluate(video, platformId, { now = new Date(), territory = null, stand
   const deny = [];
   const review = [];
   const result = () => ({ eligible: deny.length === 0, deny, review, usOnly: Boolean(entry && entry.territory === 'US') });
-  const entry = video && rights[video.id];
+  // The hand-kept registry, or the grant a fully executed Creator Portal agreement recorded on the title.
+  const entry = rightsEntryFor(video, rights);
   if (!platform) { deny.push('unknown-platform'); return result(); }
   if (!video) { deny.push('no-title'); return result(); }
   if (!entry) { deny.push('no-rights-record'); return result(); }
@@ -93,7 +95,7 @@ function evaluate(video, platformId, { now = new Date(), territory = null, stand
 function ctvView(video, decision, { rights = registry } = {}) {
   // Already on its signed stream (for example a U.S.-limited linear grant): keep that ID.
   if (!decision || !decision.usOnly || (video && video.muxPlaybackPolicy === 'signed')) return video;
-  return { ...video, muxPlaybackId: signedIdFor(video, rights[video.id]), muxPlaybackPolicy: 'signed' };
+  return { ...video, muxPlaybackId: signedIdFor(video, rightsEntryFor(video, rights)), muxPlaybackPolicy: 'signed' };
 }
 
 module.exports = { PLATFORMS, RATING_AGE, DEFAULT_STANDARD, evaluate, ctvView, registry };

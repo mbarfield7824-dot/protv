@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { sanitizeGrant } = require('../catalog/creatorRightsGrant');
 const {
   createCreatorVideo,
   getVideoByCreatorProjectId,
@@ -361,6 +362,8 @@ class CreatorPublishingService {
         : 'Ownership and signed contract were verified in the PROtv Creator Agent before Administrator-approved publishing.',
       creatorContractReference: optionalText(project.contract.reference, 300),
       creatorContractSignedAt: project.contract.signedAt,
+      // Fully executed PCL2-F films carry their connected-TV grant, so every PROtv app may offer them at release.
+      ...(sanitizeGrant(project.contract.connectedTv) ? { ctvRights: sanitizeGrant(project.contract.connectedTv) } : {}),
       ...transferState,
     });
     const catalogId = reservation.id;

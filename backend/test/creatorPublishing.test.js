@@ -143,6 +143,21 @@ test('publishing reserves one catalog ID and starts Mux from the allowlisted Cre
   assert.equal(updates[0].update.muxAssetId, 'mux-asset-1');
 });
 
+test('a fully executed PCL2-F grant from the Creator Portal is recorded on the new title; anything else is not', async () => {
+  const grant = { templateCode: 'PCL2-F', territory: 'WORLDWIDE', signed: '2026-12-03', ends: '2028-12-02', reference: '18d809ef-29b3-4862-ad38-52c90125051e' };
+  for (const [connectedTv, expected] of [[grant, grant], [{ ...grant, territory: 'US' }, undefined], [undefined, undefined]]) {
+    let created;
+    const service = new CreatorPublishingService({
+      creatorAgentOrigin: 'https://creator.example',
+      dependencies: dependencies({ createCreatorVideo: async (_id, data) => { created = data; return { id: 'creator_4d7132eb-2a9d-4de0-a455-05467113a97e', created: true }; } }),
+    });
+    const payload = publishingPayload();
+    payload.project.contract.connectedTv = connectedTv;
+    await service.execute(payload);
+    assert.deepEqual(created.ctvRights, expected);
+  }
+});
+
 test('publishing retry returns the existing title without contacting Mux', async () => {
   let muxCalls = 0;
   const service = new CreatorPublishingService({

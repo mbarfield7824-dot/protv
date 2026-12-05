@@ -52,7 +52,7 @@ function clearedEpisode(video) {
 // only for U.S. requests and only by its signed playback ID. Holds always win.
 function registryDecision(video, platform, now, territory) {
   const { evaluate, registry } = require('./ctvPolicy');
-  const entry = video && registry[video.id];
+  const entry = require('./creatorRightsGrant').rightsEntryFor(video, registry);
   return entry && entry.kind === 'agreement' ? evaluate(video, platform, { now, territory }) : null;
 }
 

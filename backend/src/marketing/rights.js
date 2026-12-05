@@ -10,6 +10,7 @@
 // the running time (agreements forbid revealing the ending); one piece uses at most 90 seconds of a title.
 const { registry } = require('../catalog/ctvPolicy');
 const { rightsHeld, deviceAppHeld } = require('../catalog/rightsHolds');
+const { rightsEntryFor, marketingGrantFor } = require('../catalog/creatorRightsGrant');
 
 // scope: 'title' = may only promote that title (it must be identified on screen); 'title-and-protv' = the agreement also
 // allows marketing PROtv itself with approved excerpts.
@@ -78,7 +79,7 @@ function footageClearance(video, { destination = 'social', network = false, now 
   const deny = [];
   const conditions = [];
   const id = video?.id;
-  const entry = id ? registry[id] : null;
+  const entry = id ? rightsEntryFor(video, registry) : null;
   const result = () => ({ allowed: deny.length === 0, deny, conditions, basis, territory, scope });
   let basis = '';
   let territory = 'WORLDWIDE';
@@ -92,7 +93,7 @@ function footageClearance(video, { destination = 'social', network = false, now 
   if (!entry) { deny.push('no-rights-record'); return result(); }
   territory = entry.territory;
   if (entry.kind === 'agreement') {
-    const grant = PROMOTION_GRANTS[id];
+    const grant = PROMOTION_GRANTS[id] || marketingGrantFor(video);
     if (!grant) { deny.push('no-promotion-clause-on-record'); return result(); }
     basis = grant.clause;
     scope = grant.scope;

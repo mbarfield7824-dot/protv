@@ -126,6 +126,7 @@ function publicVideo(video) {
   delete sanitized.creatorRequestId;
   delete sanitized.creatorContractReference;
   delete sanitized.creatorContractSignedAt;
+  delete sanitized.ctvRights;
   delete sanitized.creatorSubmissionId;
   delete sanitized.creatorSubmissionRevision;
   delete sanitized.creatorEpisodeId;
