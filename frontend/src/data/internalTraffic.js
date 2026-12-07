@@ -16,3 +16,17 @@ export function isInternalSession(location = typeof window !== 'undefined' ? win
 export function muxInternalMetadata() {
   return isInternalSession() ? { custom_4: 'internal' } : {};
 }
+
+// Browser privacy signals: Do Not Track (all spellings) and Global Privacy Control. When either is on, PROtv records
+// no playback measurement of its own and Mux Data tracking is switched off; playback itself is unaffected.
+export function browserOptedOut(win = typeof window !== 'undefined' ? window : null) {
+  if (!win) return false;
+  const nav = win.navigator || {};
+  return nav.doNotTrack === '1' || nav.doNotTrack === 'yes' || win.doNotTrack === '1' || nav.msDoNotTrack === '1'
+    || nav.globalPrivacyControl === true;
+}
+
+// Spread onto every <MuxPlayer>: disables Mux Data for browsers that opted out.
+export function muxPrivacyProps() {
+  return browserOptedOut() ? { disableTracking: true } : {};
+}

@@ -7,7 +7,7 @@ import ProTVFooter from '../components/ProTVFooter';
 import { api } from '../api';
 import { useAuth } from '../hooks/useAuth';
 import { getOrCreatePlaybackGuestId } from '../data/playbackTracking';
-import { muxInternalMetadata } from '../data/internalTraffic';
+import { browserOptedOut, muxInternalMetadata, muxPrivacyProps } from '../data/internalTraffic';
 import {
   HEARTBEAT_SECONDS,
   countdownRemaining,
@@ -41,7 +41,7 @@ const LIVE_PLAYER_STYLE = {
   '--playback-rate-button': 'none',
 };
 
-const doNotTrack = () => window.navigator.doNotTrack === '1' || window.doNotTrack === '1' || window.navigator.msDoNotTrack === '1';
+const doNotTrack = () => browserOptedOut();
 
 function LiveProgram({ item, clock, track, onMediaError, onPlaying: onProgramPlaying }) {
   const spotId = item.spot?.creativeId || null;
@@ -164,6 +164,7 @@ function LiveProgram({ item, clock, track, onMediaError, onPlaying: onProgramPla
           player_name: 'PROtv LIVE web', custom_1: 'protv-live', custom_2: entryId, ...(spotId ? { custom_3: 'spot' } : {}),
           ...muxInternalMetadata(),
         }}
+        {...muxPrivacyProps()}
         accentColor="#4169E1"
         style={LIVE_PLAYER_STYLE}
       />

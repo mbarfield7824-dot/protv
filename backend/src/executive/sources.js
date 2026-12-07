@@ -28,7 +28,7 @@ const muxError = (error) => {
 };
 
 // ---- Mux Data (website players only until the apps include the Mux Data SDK) ----------------------------------
-function createMuxSource(client) {
+function createMuxSource(client, { dedicatedToken = false } = {}) {
   async function breakdown(metric, params) {
     const rows = [];
     for await (const row of client.data.metrics.listBreakdownValues(metric, { limit: 1000, ...params })) rows.push(row);
@@ -83,7 +83,29 @@ function createMuxSource(client) {
     try { return measured({ value: (await overall('unique_viewers', { timeframe: easternEpochRange(from, to), filters: [`!custom_4:${INTERNAL_TAG}`] })).value }, { source: 'Mux Data', coverage: 'website browsers (anonymous; not people)' }); }
     catch (error) { return unavailable(muxError(error), { source: 'Mux Data' }); }
   }
-  return { audience, dimension, spotViewsByCreative, uniqueViewers };
+  // Authentication and permission check (no writes): a Mux Data read must succeed; a Mux Video read must be refused,
+  // which shows the token is limited to Mux Data. The 30-day view count confirms which environment it belongs to.
+  async function credentialCheck() {
+    const result = { checkedAt: new Date().toISOString(), dedicatedToken };
+    try {
+      const data = await overall('views', { timeframe: ['30:days'] });
+      result.dataRead = 'ok';
+      result.views30Days = data?.total_views ?? data?.value ?? null;
+    } catch (error) {
+      result.dataRead = 'failed';
+      result.dataError = muxError(error);
+    }
+    try {
+      await client.video.assets.list({ limit: 1 });
+      result.videoAccess = 'allowed';
+    } catch (error) {
+      const status = error?.status || error?.statusCode;
+      result.videoAccess = status === 401 || status === 403 ? 'refused' : `unknown${status ? ` (${status})` : ''}`;
+    }
+    result.readOnlyDataToken = dedicatedToken && result.dataRead === 'ok' && result.videoAccess === 'refused';
+    return result;
+  }
+  return { audience, dimension, spotViewsByCreative, uniqueViewers, credentialCheck };
 }
 
 // ---- Firebase Authentication (counts only) ------------------------------------------------------------------------

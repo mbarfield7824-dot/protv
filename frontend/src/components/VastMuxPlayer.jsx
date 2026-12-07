@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import MuxPlayer from '@mux/mux-player-react';
 import { api } from '../api';
 import { attachImaMeasurement, createAdMeasurer, imaFailureReason } from '../ads/adMeasurement';
-import { muxInternalMetadata } from '../data/internalTraffic';
+import { muxInternalMetadata, muxPrivacyProps } from '../data/internalTraffic';
 
 const IMA_SDK_URL = 'https://imasdk.googleapis.com/js/sdkloader/ima3.js';
 
@@ -168,6 +168,7 @@ export default function VastMuxPlayer({ video, playerRef, onAdStateChange }) {
         streamType="on-demand"
         playbackId={video.muxPlaybackId}
         metadata={{ video_id: video.id, video_title: video.title, player_name: 'PROtv web', ...muxInternalMetadata() }}
+        {...muxPrivacyProps()}
         accentColor="#4169E1"
         style={{ width: '100%', height: '100%' }}
       />

@@ -34,6 +34,11 @@ function createExecutiveRouter({ service, store, verifyAdmin, audit = async () =
     } catch (error) { return fail(res, error, 'the summary'); }
   });
 
+  // Verifies the Mux Data token: it must authenticate for Mux Data and must NOT have Mux Video access.
+  router.get('/mux-status', async (req, res) => {
+    try { return res.json(await service.muxStatus()); } catch (error) { return fail(res, error, 'the Mux Data status'); }
+  });
+
   router.post('/snapshots', async (req, res) => {
     const days = Math.min(95, Math.max(1, Number(req.body?.days) || 7));
     try {
@@ -140,18 +145,11 @@ function createExecutiveCronHandler({ service, secret = () => process.env.CRON_S
   };
 }
 
-// The read-only Mux Data token from the environment. Values pasted into a dashboard often carry spaces or line breaks,
-// and the two are easy to swap; Mux token IDs are UUIDs, so a swap is recognisable. Values are never logged.
-const MUX_TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// The read-only Mux Data token from the environment (stray whitespace from pasting is ignored). Values are never logged.
 function muxDataCredentials(env) {
-  const clean = (value) => String(value || '').replace(/\s+/g, '').replace(/^['"]|['"]$/g, '');
-  let tokenId = clean(env.MUX_DATA_TOKEN_ID);
-  let tokenSecret = clean(env.MUX_DATA_TOKEN_SECRET);
+  const tokenId = String(env.MUX_DATA_TOKEN_ID || '').trim();
+  const tokenSecret = String(env.MUX_DATA_TOKEN_SECRET || '').trim();
   if (!tokenId || !tokenSecret) return null;
-  if (!MUX_TOKEN_ID.test(tokenId) && MUX_TOKEN_ID.test(tokenSecret)) {
-    [tokenId, tokenSecret] = [tokenSecret, tokenId];
-    console.warn('[executive] MUX_DATA_TOKEN_ID and MUX_DATA_TOKEN_SECRET appear to be swapped; using them the other way round.');
-  }
   return { tokenId, tokenSecret };
 }
 
@@ -172,7 +170,7 @@ function createExecutiveRouters() {
   const store = new ExecutiveStore(db);
   const service = createExecutiveService({
     store,
-    mux: createMuxSource(mux),
+    mux: createMuxSource(mux, { dedicatedToken: Boolean(credentials) }),
     listUsers: async () => {
       const users = [];
       let pageToken;

@@ -19,6 +19,7 @@ import {
 } from '../data/mockData';
 import '../styles/Player.css';
 import { MEANINGFUL_SECONDS, reportCampaignPlay, reportCampaignSession } from '../utils/marketingAttribution';
+import { browserOptedOut } from '../data/internalTraffic';
 
 const ALL_MOCK_VIDEOS = [...mockVideoData, ...blackCinemaData, ...independentData, ...animeData];
 
@@ -199,8 +200,7 @@ export default function Player() {
     if (loadedVideoId !== id || videoId !== id || !playbackId || playbackId.startsWith('demo-playback')) {
       return undefined;
     }
-    if (window.navigator.doNotTrack === '1' || window.doNotTrack === '1'
-      || window.navigator.msDoNotTrack === '1') return undefined;
+    if (browserOptedOut()) return undefined;
 
     const guestId = getOrCreatePlaybackGuestId();
     let disposed = false;

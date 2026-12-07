@@ -245,9 +245,24 @@ test('on-demand daily figures before the counters began are unavailable, not zer
   assert.doesNotMatch(summaryCsv(s), /measuredDays/);
 });
 
-test('Mux Data credentials are trimmed and a swapped pair is recognised', () => {
-  const id = '0b6b1c2e-1f2a-4c3d-8e4f-5a6b7c8d9e0f';
-  assert.deepEqual(muxDataCredentials({ MUX_DATA_TOKEN_ID: ` ${id}\n`, MUX_DATA_TOKEN_SECRET: '"abc DEF+/="\r\n' }), { tokenId: id, tokenSecret: 'abcDEF+/=' });
-  assert.deepEqual(muxDataCredentials({ MUX_DATA_TOKEN_ID: 'secretValue', MUX_DATA_TOKEN_SECRET: id }), { tokenId: id, tokenSecret: 'secretValue' });
+test('Mux Data credentials are trimmed and never swapped', () => {
+  const id = '0123abcd-0000-4000-8000-00000000abcd';
+  assert.deepEqual(muxDataCredentials({ MUX_DATA_TOKEN_ID: ` ${id}\n`, MUX_DATA_TOKEN_SECRET: 'abcDEF+/=\r\n' }), { tokenId: id, tokenSecret: 'abcDEF+/=' });
+  assert.deepEqual(muxDataCredentials({ MUX_DATA_TOKEN_ID: 'secretValue', MUX_DATA_TOKEN_SECRET: id }), { tokenId: 'secretValue', tokenSecret: id });
   assert.equal(muxDataCredentials({ MUX_DATA_TOKEN_ID: '', MUX_DATA_TOKEN_SECRET: 'x' }), null);
+});
+
+test('Mux credential check: Data read succeeds and Video is refused for a read-only Data token', async () => {
+  const { createMuxSource } = require('../src/executive/sources');
+  const refused = Object.assign(new Error('forbidden'), { status: 403 });
+  const client = {
+    data: { metrics: { getOverallValues: async () => ({ data: { total_views: 42 } }) } },
+    video: { assets: { list: async () => { throw refused; } } },
+  };
+  const ok = await createMuxSource(client, { dedicatedToken: true }).credentialCheck();
+  assert.equal(ok.dataRead, 'ok'); assert.equal(ok.videoAccess, 'refused'); assert.equal(ok.views30Days, 42); assert.equal(ok.readOnlyDataToken, true);
+  const broad = await createMuxSource({ ...client, video: { assets: { list: async () => ({ data: [] }) } } }, { dedicatedToken: true }).credentialCheck();
+  assert.equal(broad.videoAccess, 'allowed'); assert.equal(broad.readOnlyDataToken, false);
+  const bad = await createMuxSource({ ...client, data: { metrics: { getOverallValues: async () => { throw Object.assign(new Error('x'), { status: 401 }); } } } }, { dedicatedToken: true }).credentialCheck();
+  assert.equal(bad.dataRead, 'failed'); assert.match(bad.dataError, /401/);
 });

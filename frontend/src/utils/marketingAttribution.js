@@ -1,6 +1,8 @@
 // Marketing Studio attribution: only when a visitor arrives through a PROtv campaign link (utm_campaign=mc_…).
 // Sends anonymous counters (visit, return, play, session = 2+ minutes watched). No identifiers, no cookies, nothing
 // shared with any platform; the campaign tag lives in this tab's sessionStorage only.
+import { browserOptedOut } from '../data/internalTraffic';
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const KEY = 'protv.marketing.attribution';
 const CAMPAIGN = /^mc_[a-z0-9]{8,24}$/i;
@@ -11,7 +13,7 @@ function read() {
   try { return JSON.parse(window.sessionStorage.getItem(KEY) || 'null'); } catch { return null; }
 }
 function send(event, attribution, onceKey = event) {
-  if (!attribution || sent.has(onceKey)) return;
+  if (!attribution || sent.has(onceKey) || browserOptedOut()) return;
   sent.add(onceKey);
   try {
     const body = JSON.stringify({ event, campaign: attribution.campaign, content: attribution.content || '' });

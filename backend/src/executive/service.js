@@ -182,7 +182,12 @@ function createExecutiveService({ store, mux, listUsers, getPlaybackDaily = asyn
     };
   }
 
-  return { snapshotDay, runSnapshots, summary, proofOfPlay };
+  async function muxStatus() {
+    if (!mux?.credentialCheck) return { dataRead: 'not configured' };
+    return mux.credentialCheck();
+  }
+
+  return { snapshotDay, runSnapshots, summary, proofOfPlay, muxStatus };
 }
 
 // ---- CSV ---------------------------------------------------------------------------------------------------------

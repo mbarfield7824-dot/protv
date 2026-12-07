@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import MuxPlayer from '@mux/mux-player-react';
 import { api } from '../api';
-import { muxInternalMetadata } from '../data/internalTraffic';
+import { muxInternalMetadata, muxPrivacyProps } from '../data/internalTraffic';
 import '../styles/TrailerPlayer.css';
 
 // `source` picks where the signed trailer comes from: a catalog title (default) or a Coming Soon promotion.
@@ -60,6 +60,7 @@ export default function TrailerPlayer({ videoId, admin = false, source = 'title'
             playbackId={playback.muxPlaybackId}
             tokens={{ playback: playback.playbackToken }}
             metadata={{ video_id: videoId, video_title: 'PROtv trailer', ...muxInternalMetadata() }}
+            {...muxPrivacyProps()}
             style={{ width: '100%', aspectRatio: '16 / 9' }}
           />
         )}

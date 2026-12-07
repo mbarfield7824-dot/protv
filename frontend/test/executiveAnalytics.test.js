@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isInternalSession, setInternalViewer } from '../src/data/internalTraffic.js';
+import { browserOptedOut, isInternalSession, setInternalViewer } from '../src/data/internalTraffic.js';
 import { audienceReportPdf, proofOfPlayPdf, pdfText, fmt, usd } from '../src/admin/executiveReports.js';
 import { adminDestination } from '../src/admin/commandCenterNavigation.js';
 
@@ -61,4 +61,15 @@ test('the proof-of-play PDF builds', async () => {
 
 test('Executive Analytics is in the admin navigation', () => {
   assert.equal(adminDestination('executive-analytics')?.label, 'Executive Analytics');
+});
+
+test('Do Not Track and Global Privacy Control switch measurement off; nothing else does', () => {
+  assert.equal(browserOptedOut({ navigator: { doNotTrack: '1' } }), true);
+  assert.equal(browserOptedOut({ navigator: { doNotTrack: 'yes' } }), true);
+  assert.equal(browserOptedOut({ navigator: {}, doNotTrack: '1' }), true);
+  assert.equal(browserOptedOut({ navigator: { msDoNotTrack: '1' } }), true);
+  assert.equal(browserOptedOut({ navigator: { globalPrivacyControl: true } }), true);
+  assert.equal(browserOptedOut({ navigator: { doNotTrack: '0', globalPrivacyControl: false } }), false);
+  assert.equal(browserOptedOut({ navigator: { doNotTrack: 'unspecified' } }), false);
+  assert.equal(browserOptedOut(null), false);
 });
