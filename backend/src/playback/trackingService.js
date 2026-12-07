@@ -8,7 +8,24 @@ const RATE_WINDOW_MS = 60 * 1000;
 const PLATFORM_COUNTERS = {
   web: { views: 'websiteViews', playStarts: 'websitePlayStarts' },
   roku: { views: 'rokuViews', playStarts: 'rokuPlayStarts' },
+  android: { views: 'androidViews', playStarts: 'androidPlayStarts' },
+  ios: { views: 'iosViews', playStarts: 'iosPlayStarts' },
+  firetv: { views: 'firetvViews', playStarts: 'firetvPlayStarts' },
+  samsung: { views: 'samsungViews', playStarts: 'samsungPlayStarts' },
 };
+// Watch time is credited from heartbeats of at most this many seconds, never more than real elapsed time.
+const HEARTBEAT_MAX_SECONDS = 60;
+const EVENT_TYPES = ['play_start', 'qualified_view', 'heartbeat', 'complete'];
+
+// Daily on-demand counters per Eastern date (playbackDailyMetrics/{date}), kept in total and per platform
+// (field__platform), so reports can cover any period. Title counters above stay lifetime totals, as before.
+function easternDate(epochMs) {
+  return require('../linear/time').zonedParts(epochMs).date;
+}
+function addDaily(daily, platform, field, amount) {
+  daily[field] = safeCount(daily[field], field) + amount;
+  daily[`${field}__${platform}`] = safeCount(daily[`${field}__${platform}`], field) + amount;
+}
 
 class PlaybackInputError extends Error {}
 class PlaybackNotEligibleError extends Error {}
@@ -30,7 +47,9 @@ function validatePlaybackEvent(body) {
   }
   const allowedKeys = body.eventType === 'qualified_view'
     ? ['videoId', 'sessionId', 'guestId', 'eventType', 'platform', 'playedSeconds']
-    : ['videoId', 'sessionId', 'guestId', 'eventType', 'platform'];
+    : body.eventType === 'heartbeat'
+      ? ['videoId', 'sessionId', 'guestId', 'eventType', 'platform', 'seconds']
+      : ['videoId', 'sessionId', 'guestId', 'eventType', 'platform'];
   if (Object.keys(body).some((key) => !allowedKeys.includes(key))) {
     throw new PlaybackInputError('The playback event contains unsupported fields.');
   }
@@ -43,12 +62,16 @@ function validatePlaybackEvent(body) {
   if (body.platform !== undefined && !Object.hasOwn(PLATFORM_COUNTERS, body.platform)) {
     throw new PlaybackInputError('Unsupported playback platform.');
   }
-  if (!['play_start', 'qualified_view'].includes(body.eventType)) {
+  if (!EVENT_TYPES.includes(body.eventType)) {
     throw new PlaybackInputError('Unsupported playback event type.');
   }
   if (body.eventType === 'qualified_view'
     && body.playedSeconds !== QUALIFIED_VIEW_SECONDS) {
     throw new PlaybackInputError('A qualified-view event must represent the 30-second threshold.');
+  }
+  if (body.eventType === 'heartbeat'
+    && (!Number.isInteger(body.seconds) || body.seconds < 1 || body.seconds > HEARTBEAT_MAX_SECONDS)) {
+    throw new PlaybackInputError(`Heartbeats report 1 to ${HEARTBEAT_MAX_SECONDS} watched seconds.`);
   }
   return {
     videoId: body.videoId,
@@ -57,6 +80,7 @@ function validatePlaybackEvent(body) {
     eventType: body.eventType,
     platform: body.platform || 'web',
     ...(body.eventType === 'qualified_view' ? { playedSeconds: body.playedSeconds } : {}),
+    ...(body.eventType === 'heartbeat' ? { seconds: body.seconds } : {}),
   };
 }
 
@@ -158,6 +182,8 @@ class PlaybackTrackingService {
     const videoRef = this.db.collection('videos').doc(event.videoId);
     const sessionRef = this.db.collection('playbackViewSessions').doc(event.sessionId);
     const eventId = sha256(`${event.sessionId}:${event.eventType}`);
+    const dailyRef = this.db.collection('playbackDailyMetrics').doc(easternDate(this.now()));
+    const dailyViewerRef = this.db.collection('playbackDailyViewers').doc(sha256(`${easternDate(this.now())}:${event.platform}:${identityKeys[0]}`));
     const eventRef = this.db.collection('playbackViewEvents').doc(eventId);
     const metricsRef = this.db.collection('playbackTitleMetrics').doc(event.videoId);
     const counters = PLATFORM_COUNTERS[event.platform];
@@ -170,6 +196,9 @@ class PlaybackTrackingService {
       const sessionSnapshot = await transaction.get(sessionRef);
       const eventSnapshot = await transaction.get(eventRef);
       const metricsSnapshot = await transaction.get(metricsRef);
+      const dailySnapshot = await transaction.get(dailyRef);
+      const dailyViewerSnapshot = event.eventType === 'play_start' ? await transaction.get(dailyViewerRef) : null;
+      const daily = dailySnapshot.exists ? dailySnapshot.data() : { date: easternDate(now) };
       const dedupSnapshots = event.eventType === 'qualified_view'
         ? await Promise.all(dedupRefs.map((ref) => transaction.get(ref))) : [];
       let parentSnapshot = null;
@@ -196,6 +225,30 @@ class PlaybackTrackingService {
       }
 
       const expectedKeys = new Set(identityKeys);
+      if (event.eventType === 'heartbeat' || event.eventType === 'complete') {
+        // Watch time and completion need the session this viewer started; a completion counts once per session.
+        if (!sessionSnapshot.exists) throw new PlaybackInputError('A playback start is required first.');
+        const current = sessionSnapshot.data();
+        const guestKey = this.guestIdentityKey(event.guestId);
+        const allowedKeys = user ? new Set([...expectedKeys, guestKey]) : expectedKeys;
+        if (current.videoId !== event.videoId || !current.viewerKeys?.some((key) => allowedKeys.has(key))) {
+          throw new PlaybackInputError('The playback session does not match this title or viewer.');
+        }
+        if (event.eventType === 'complete') {
+          if (eventSnapshot.exists) return { duplicate: true };
+          transaction.create(eventRef, { videoId: event.videoId, eventType: 'complete', sessionId: event.sessionId, expiresAt: new Date(now + EVENT_RETENTION_MS) });
+          addDaily(daily, event.platform, 'completes', 1);
+          transaction.set(dailyRef, { ...daily, date: easternDate(now) });
+          return { recorded: true };
+        }
+        const elapsed = Math.floor((now - dateMilliseconds(current.lastCreditAt || current.startedAt)) / 1000);
+        const credited = Math.max(0, Math.min(event.seconds, HEARTBEAT_MAX_SECONDS, elapsed));
+        if (!credited) return { recorded: false, reason: 'too-soon' };
+        transaction.set(sessionRef, { lastCreditAt: new Date(now), expiresAt: new Date(now + EVENT_RETENTION_MS) }, { merge: true });
+        addDaily(daily, event.platform, 'watchSeconds', credited);
+        transaction.set(dailyRef, { ...daily, date: easternDate(now) });
+        return { recorded: true, creditedSeconds: credited };
+      }
       if (eventSnapshot.exists) {
         const storedEvent = eventSnapshot.data();
         if (storedEvent.videoId !== event.videoId || storedEvent.eventType !== event.eventType) {
@@ -242,6 +295,12 @@ class PlaybackTrackingService {
           [counters.playStarts]: safeCount(metrics[counters.playStarts], 'play-start') + 1,
           updatedAt: new Date(now),
         }, { merge: true });
+        addDaily(daily, event.platform, 'playStarts', 1);
+        if (!dailyViewerSnapshot?.exists) {
+          addDaily(daily, event.platform, 'uniqueViewers', 1);
+          transaction.set(dailyViewerRef, { expiresAt: new Date(now + 2 * 24 * 60 * 60 * 1000) });
+        }
+        transaction.set(dailyRef, { ...daily, date: easternDate(now) });
         const session = sessionSnapshot.exists ? sessionSnapshot.data() : null;
         return {
           recorded: true,
@@ -303,6 +362,8 @@ class PlaybackTrackingService {
           [counters.views]: safeCount(metrics[counters.views], 'view') + 1,
           updatedAt: new Date(now),
         }, { merge: true });
+        addDaily(daily, event.platform, 'qualifiedViews', 1);
+        transaction.set(dailyRef, { ...daily, date: easternDate(now) });
       }
       return {
         recorded: true,
@@ -322,6 +383,8 @@ class PlaybackTrackingService {
 
 module.exports = {
   EVENT_RETENTION_MS,
+  HEARTBEAT_MAX_SECONDS,
+  PLATFORM_COUNTERS,
   PlaybackInputError,
   PlaybackNotEligibleError,
   PlaybackRateLimitError,

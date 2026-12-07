@@ -380,3 +380,41 @@ test('music videos and series episodes can be counted', async () => {
     assert.equal(h.db.get('playbackTitleMetrics', videoId).websiteViews, 1);
   }
 });
+
+test('apps report anonymously by platform; daily counters, watch time and completion are kept apart from title totals', async () => {
+  const h = harness();
+  const day = require('../src/linear/time').zonedParts(h.now()).date;
+  await record(h, playbackEvent('play_start', { platform: 'android' }));
+  h.advance(30_000);
+  await record(h, playbackEvent('qualified_view', { platform: 'android' }));
+  // Heartbeats credit real elapsed time only, at most 60 s each.
+  h.advance(45_000);
+  assert.equal((await record(h, playbackEvent('heartbeat', { platform: 'android', seconds: 60 }))).creditedSeconds, 60);
+  assert.equal((await record(h, playbackEvent('heartbeat', { platform: 'android', seconds: 60 }))).recorded, false);
+  h.advance(20_000);
+  assert.equal((await record(h, playbackEvent('heartbeat', { platform: 'android', seconds: 60 }))).creditedSeconds, 20);
+  // A completion counts once per session.
+  assert.equal((await record(h, playbackEvent('complete', { platform: 'android' }))).recorded, true);
+  assert.equal((await record(h, playbackEvent('complete', { platform: 'android' }))).duplicate, true);
+  const daily = h.db.get('playbackDailyMetrics', day);
+  assert.deepEqual(
+    [daily.playStarts__android, daily.qualifiedViews__android, daily.watchSeconds__android, daily.completes__android, daily.uniqueViewers__android],
+    [1, 1, 80, 1, 1],
+  );
+  const title = h.db.get('playbackTitleMetrics', ID);
+  assert.equal(title.androidPlayStarts, 1);
+  assert.equal(title.androidViews, 1);
+  assert.equal(title.websiteViews, undefined); // other platforms untouched
+});
+
+test('watch time and completion need this viewer\'s own playback session; administrators are excluded', async () => {
+  const h = harness();
+  await assert.rejects(record(h, playbackEvent('heartbeat', { seconds: 10 })), /playback start is required/);
+  await record(h, playbackEvent('play_start'));
+  h.advance(10_000);
+  await assert.rejects(record(h, playbackEvent('heartbeat', { seconds: 10, guestId: '0b6b1c2e-1f2a-4c3d-8e4f-5a6b7c8d9e0f' })), /does not match/);
+  assert.equal((await record(h, playbackEvent('heartbeat', { seconds: 10 }), { user: { uid: 'admin', admin: true } })).excluded, true);
+  assert.throws(() => playbackEvent('heartbeat', { seconds: 61 }), PlaybackInputError);
+  assert.throws(() => playbackEvent('heartbeat'), PlaybackInputError);
+  assert.throws(() => playbackEvent('play_start', { platform: 'xbox' }), PlaybackInputError);
+});

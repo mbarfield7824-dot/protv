@@ -152,4 +152,25 @@ async function placementsFor(linearStore, from, to, { creativeIds = null } = {})
   return placements;
 }
 
-module.exports = { measured, unavailable, easternEpochRange, createMuxSource, accountFacts, registrationsFor, liveFor, adsFor, placementsFor, hours };
+// First-party on-demand counters (playbackDailyMetrics), totals and per platform. Watch time and completions are
+// reported only by players that send heartbeats and completions (the apps); the website relies on Mux for those.
+const ON_DEMAND_FIELDS = ['playStarts', 'qualifiedViews', 'watchSeconds', 'completes', 'uniqueViewers'];
+async function onDemandFor(getPlaybackDaily, from, to) {
+  try {
+    const rows = await getPlaybackDaily(from, to);
+    const totals = Object.fromEntries(ON_DEMAND_FIELDS.map((f) => [f, 0]));
+    const byPlatform = {};
+    for (const row of rows) {
+      for (const [key, value] of Object.entries(row)) {
+        const split = key.match(/^([A-Za-z]+)__([a-z]+)$/);
+        if (split && ON_DEMAND_FIELDS.includes(split[1])) {
+          const p = byPlatform[split[2]] || (byPlatform[split[2]] = Object.fromEntries(ON_DEMAND_FIELDS.map((f) => [f, 0])));
+          p[split[1]] += Number(value) || 0;
+        } else if (ON_DEMAND_FIELDS.includes(key)) totals[key] += Number(value) || 0;
+      }
+    }
+    return measured({ ...totals, watchHours: Math.round(totals.watchSeconds / 36) / 100, byPlatform }, { source: 'PROtv first-party playback', coverage: 'players that report (see platform coverage)', note: 'Daily unique viewers are per day and platform; they are not added across days.' });
+  } catch { return unavailable('First-party on-demand counters could not be read.', { source: 'PROtv first-party playback' }); }
+}
+
+module.exports = { onDemandFor, ON_DEMAND_FIELDS, measured, unavailable, easternEpochRange, createMuxSource, accountFacts, registrationsFor, liveFor, adsFor, placementsFor, hours };

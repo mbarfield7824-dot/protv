@@ -121,13 +121,18 @@ function createExecutiveRouter({ service, store, verifyAdmin, audit = async () =
   return router;
 }
 
-// Daily Vercel cron. Vercel sends "Authorization: Bearer $CRON_SECRET".
-function createExecutiveCronHandler({ service, secret = () => process.env.CRON_SECRET }) {
+// Vercel cron (UTC) runs at 10:00 and 11:00 UTC; only the run that falls at 6 AM Eastern takes the snapshot, so it
+// is 6 AM Eastern all year (10:00 UTC in daylight time, 11:00 UTC in standard time). Vercel sends
+// "Authorization: Bearer $CRON_SECRET".
+const SNAPSHOT_HOUR_EASTERN = '06';
+function createExecutiveCronHandler({ service, secret = () => process.env.CRON_SECRET, now = () => Date.now() }) {
   return async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const expected = secret();
     if (!expected) return res.status(503).json({ error: 'Snapshots are not configured.' });
     if (req.get('Authorization') !== `Bearer ${expected}`) return res.status(401).json({ error: 'Not authorized.' });
+    const easternHour = require('../linear/time').zonedParts(now()).time.slice(0, 2);
+    if (easternHour !== SNAPSHOT_HOUR_EASTERN) return res.json({ skipped: true, reason: `Snapshots run at 6 AM Eastern; it is ${easternHour}:00 Eastern.` });
     try { return res.json(await service.runSnapshots({ days: 7 })); } catch (error) {
       console.error('[executive] snapshot cron failed', error);
       return res.status(500).json({ error: 'Snapshot failed.' });
@@ -166,6 +171,10 @@ function createExecutiveRouters() {
     adMeasurement: new AdMeasurementService({ db }),
     linearStore: new FirestoreLinearStore(db),
     getCatalogViewMetrics,
+    getPlaybackDaily: async (from, to) => {
+      const snapshot = await db.collection('playbackDailyMetrics').where('date', '>=', from).where('date', '<=', to).get();
+      return snapshot.docs.map((doc) => doc.data());
+    },
     adRevenueTotals: async () => {
       const snapshot = await db.collection('adTitleMetrics').get();
       let grossRevenueCents = 0; let providerImpressions = 0;

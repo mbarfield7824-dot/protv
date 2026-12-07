@@ -6,7 +6,7 @@
 //   only for website browsers. Store figures (Roku, Google Play, Apple, Amazon, Samsung) are shown per platform.
 // - A commercial is "scheduled" when it is in an approved break; it is "verified" only when a player reported it.
 const { PERIODS, SOURCE_STARTS, periodRange, clampToSource, addDays, today } = require('./periods');
-const { measured, unavailable, accountFacts, registrationsFor, liveFor, adsFor, placementsFor } = require('./sources');
+const { measured, unavailable, accountFacts, registrationsFor, liveFor, adsFor, placementsFor, onDemandFor } = require('./sources');
 
 // The PROtv LIVE store returns spots as a Map keyed by id.
 const creativeList = (value) => (value instanceof Map ? [...value.values()] : Array.isArray(value) ? value : []);
@@ -15,7 +15,18 @@ const ADDITIVE = {
   mux: ['productionViews', 'productionHours', 'liveViews', 'liveHours', 'onDemandViews', 'onDemandHours', 'spotViews', 'excludedViews'],
   live: ['tuneIns', 'videoStarts', 'watchMinutes', 'spotStarts', 'spotCompletes'],
   registrations: ['newViewerAccounts'],
+  onDemand: ['playStarts', 'qualifiedViews', 'watchSeconds', 'completes'],
 };
+
+// What each platform can report today. Update when an app release adds measurement.
+const PLATFORM_COVERAGE = [
+  { platform: 'web', label: 'Website', mux: true, onDemand: 'play starts and qualified views (watch time from Mux)', live: true, spots: true },
+  { platform: 'roku', label: 'Roku', mux: false, onDemand: 'not yet (release pending)', live: false, spots: false },
+  { platform: 'ios', label: 'iPhone/iPad', mux: false, onDemand: 'not yet (release pending)', live: false, spots: false },
+  { platform: 'android', label: 'Android', mux: false, onDemand: 'not yet (release pending)', live: false, spots: false },
+  { platform: 'firetv', label: 'Fire TV', mux: false, onDemand: 'not yet (release pending)', live: false, spots: false },
+  { platform: 'samsung', label: 'Samsung TV', mux: false, onDemand: 'not yet (app not published)', live: false, spots: false },
+];
 
 function sumSection(days, key) {
   const fields = ADDITIVE[key];
@@ -25,7 +36,7 @@ function sumSection(days, key) {
   return measured(totals, { measuredDays: measuredDays.length, firstDay: measuredDays[0].date, lastDay: measuredDays[measuredDays.length - 1].date, source: measuredDays[0][key].source, coverage: measuredDays[0][key].coverage });
 }
 
-function createExecutiveService({ store, mux, listUsers, linearAnalytics, adMeasurement, linearStore, getCatalogViewMetrics, adRevenueTotals, ownerEmail = '', now = () => Date.now() }) {
+function createExecutiveService({ store, mux, listUsers, getPlaybackDaily = async () => [], linearAnalytics, adMeasurement, linearStore, getCatalogViewMetrics, adRevenueTotals, ownerEmail = '', now = () => Date.now() }) {
   async function facts() { return accountFacts(listUsers, { ownerEmail, staff: await store.getStaff() }); }
 
   // One day's aggregate snapshot. Sections a source cannot reach are stored as unavailable, never as zero.
@@ -35,7 +46,8 @@ function createExecutiveService({ store, mux, listUsers, linearAnalytics, adMeas
     const ads = date >= SOURCE_STARTS.adMeasurement ? await adsFor(adMeasurement, date, date) : unavailable('Before ad measurement began (2026-11-08).');
     let registrations;
     try { registrations = registrationsFor(cachedFacts || await facts(), date, date); } catch { registrations = unavailable('Firebase Authentication could not be read.'); }
-    return store.saveDay(date, { mux: muxSection, live, ads, registrations, capturedAt: { status: 'measured', at: new Date(now()).toISOString() } });
+    const onDemand = await onDemandFor(getPlaybackDaily, date, date);
+    return store.saveDay(date, { mux: muxSection, live, ads, registrations, onDemand, capturedAt: { status: 'measured', at: new Date(now()).toISOString() } });
   }
 
   // Daily cron: yesterday plus any of the previous `days` that are missing or incomplete (Mux keeps a limited history).
@@ -98,7 +110,12 @@ function createExecutiveService({ store, mux, listUsers, linearAnalytics, adMeas
         live: sumSection(days, 'live'),
         liveByPlatform: liveReport ? measured({ rows: Object.entries(liveReport.byPlatform || {}).map(([platform, c]) => ({ platform, tuneIns: c.tuneIns || 0, videoStarts: c.videoStarts || 0, watchMinutes: Math.round((c.watchSeconds || 0) / 6) / 10, spotStarts: c.spotStarts || 0, spotCompletes: c.spotCompletes || 0 })) }, { source: 'PROtv LIVE analytics', note: 'Events from before platform reporting (Dec 7, 2026) are in the totals only.' }) : unavailable('Before PROtv LIVE measurement began.'),
         accounts,
+        onDemand: await onDemandFor(getPlaybackDaily, range.from, range.to),
       },
+      coverage: PLATFORM_COVERAGE.map((row) => ({
+        ...row,
+        liveEventsInPeriod: liveReport?.byPlatform?.[row.platform]?.tuneIns || 0,
+      })),
       content: {
         topTitlesWebsite: titles,
         websiteQualifiedViewsLifetime: catalogViews ? measured({ rows: catalogViews.slice().sort((a, b) => b.websiteViews - a.websiteViews).slice(0, 10).map((row) => ({ title: row.seriesTitle ? `${row.seriesTitle}: ${row.title}` : row.title, qualifiedViews: row.websiteViews, playStarts: row.websitePlayStarts })) }, { source: 'PROtv website first-party', note: 'Signed-in website viewers, lifetime since 2026-11-02.' }) : unavailable('Website view counters could not be read.'),
@@ -208,4 +225,4 @@ function proofCsv(proof) {
   return toCsv(['scheduled_at_utc', 'advertiser', 'spot', 'creative_id', 'seconds', 'break', 'status'], [...rows, ...verified]);
 }
 
-module.exports = { createExecutiveService, summaryCsv, dailyCsv, proofCsv, sumSection, toCsv };
+module.exports = { PLATFORM_COVERAGE, createExecutiveService, summaryCsv, dailyCsv, proofCsv, sumSection, toCsv };

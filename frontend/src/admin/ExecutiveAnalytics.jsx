@@ -108,6 +108,7 @@ export default function ExecutiveAnalytics() {
           <button type="button" disabled={!summary || !!busy} onClick={() => run('daily', () => api.downloadExecutiveCsv(`summary?period=${period}&format=daily-csv`, `protv-executive-daily-${period}.csv`))}>Daily CSV</button>
           <button type="button" disabled={!summary || !!busy} onClick={() => run('pdf', async () => downloadPdf(await audienceReportPdf(summary), `PROtv-Audience-Report-${summary.range.from}-${summary.range.to}.pdf`))}>Advertiser PDF</button>
           <button type="button" disabled={!!busy} onClick={() => run('snap', () => api.executiveRequest('snapshots', { method: 'POST', body: { days: 7 } }), (r) => `Snapshots updated through ${r.end}.`).then(() => load())}>Update snapshots</button>
+          <button type="button" disabled={!!busy} title="Fills any missing day of the last 95 days; days already measured are kept" onClick={() => run('backfill', () => api.executiveRequest('snapshots', { method: 'POST', body: { days: 95 } }), (r) => `History backfilled through ${r.end}.`).then(() => load())}>Backfill 95 days</button>
         </div>
       </header>
       {error && <p className="ea-error" role="alert">{error}</p>}
@@ -117,6 +118,12 @@ export default function ExecutiveAnalytics() {
         <>
           <p className="ea-muted">Period {summary.range.from} to {summary.range.to} (Eastern). Daily snapshots: {summary.daily.length}.</p>
 
+          <h3>Measurement coverage by platform</h3>
+          <table className="ea-table">
+            <thead><tr><th>Platform</th><th>Mux Data</th><th>On-demand (first-party)</th><th>PROtv LIVE</th><th>Commercials</th><th>LIVE tune-ins this period</th></tr></thead>
+            <tbody>{(summary.coverage || []).map((c) => <tr key={c.platform}><td>{c.label}</td><td>{c.mux ? 'Yes' : 'No'}</td><td>{c.onDemand}</td><td>{c.live ? 'Yes' : 'No'}</td><td>{c.spots ? 'Yes' : 'No'}</td><td>{fmt(c.liveEventsInPeriod)}</td></tr>)}</tbody>
+          </table>
+
           <h3>Audience</h3>
           <div className="ea-grid">
             <Metric label="Website video views" section={a.website} field="productionViews" hint="Public pages; staff, preview, development and test sessions excluded" />
@@ -125,6 +132,10 @@ export default function ExecutiveAnalytics() {
             <Metric label="PROtv LIVE views / hours (website)" section={a.website} value={a.website?.status === 'measured' ? `${fmt(a.website.liveViews)} / ${fmt(a.website.liveHours, 1)}` : undefined} />
             <Metric label="Unique website browsers" section={a.websiteUniqueViewers} field="value" hint="Anonymous browsers, not people. Internal only." />
             <Metric label="PROtv LIVE tune-ins (website)" section={a.live} field="tuneIns" />
+            <Metric label="On-demand play starts (first-party)" section={a.onDemand} field="playStarts" />
+            <Metric label="On-demand qualified views (first-party)" section={a.onDemand} field="qualifiedViews" hint="30 seconds or more" />
+            <Metric label="On-demand watch hours (apps)" section={a.onDemand} field="watchHours" digits={1} hint="From app heartbeats; website watch time comes from Mux" />
+            <Metric label="On-demand completions (apps)" section={a.onDemand} field="completes" />
             <Metric label="Registered viewer accounts" section={a.accounts} field="viewerAccountsTotal" />
             <Metric label="New viewer accounts" section={a.accounts} field="newViewerAccounts" />
             <Metric label="Viewer accounts signed in" section={a.accounts} field="viewerAccountsSignedIn" hint="Weak activity signal" />

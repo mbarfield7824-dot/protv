@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { classifyPageUrl, classifyAccount } = require('../src/executive/classify');
 const { periodRange, clampToSource, windows } = require('../src/executive/periods');
 const { createExecutiveService, summaryCsv, proofCsv, sumSection, toCsv } = require('../src/executive/service');
-const { registrationsFor, createMuxSource } = require('../src/executive/sources');
+const { registrationsFor, createMuxSource, onDemandFor } = require('../src/executive/sources');
 const { createExecutiveRouter, createExecutiveCronHandler } = require('../src/executive/router');
 
 test('page addresses: only public watchprotv.com pages are audience', () => {
@@ -207,8 +207,29 @@ test('the API is Administrator-only and validates platform figures', async () =>
 });
 
 test('the snapshot cron requires the cron secret', async () => {
-  const handler = createExecutiveCronHandler({ service: { runSnapshots: async () => ({ ok: true }) }, secret: () => 's3cret' });
+  const handler = createExecutiveCronHandler({ service: { runSnapshots: async () => ({ ok: true }) }, secret: () => 's3cret', now: () => Date.parse('2026-12-07T11:00:00Z') });
   const res = (statusRef) => ({ set() {}, status(code) { statusRef.code = code; return this; }, json(body) { statusRef.body = body; return this; } });
   const a = {}; await handler({ get: () => 'Bearer wrong' }, res(a)); assert.equal(a.code, 401);
   const b = {}; await handler({ get: () => 'Bearer s3cret' }, res(b)); assert.deepEqual(b.body, { ok: true });
+});
+
+test('the snapshot runs at 6 AM Eastern in both standard and daylight time, and skips the other UTC run', async () => {
+  const runs = [];
+  const handlerAt = (iso) => createExecutiveCronHandler({ service: { runSnapshots: async () => { runs.push(iso); return { ok: true }; } }, secret: () => 's', now: () => Date.parse(iso) });
+  const res = (ref) => ({ set() {}, status(c) { ref.code = c; return this; }, json(b) { ref.body = b; return this; } });
+  for (const iso of ['2026-12-07T10:00:00Z', '2026-12-07T11:00:00Z', '2026-07-07T10:00:00Z', '2026-07-07T11:00:00Z']) {
+    const ref = {}; await handlerAt(iso)({ get: () => 'Bearer s' }, res(ref));
+  }
+  assert.deepEqual(runs, ['2026-12-07T11:00:00Z', '2026-07-07T10:00:00Z']);
+});
+
+test('first-party on-demand totals and per-platform figures are read from daily counters', async () => {
+  const r = await onDemandFor(async () => [
+    { date: '2026-12-07', playStarts: 3, playStarts__roku: 2, playStarts__web: 1, watchSeconds: 7200, watchSeconds__roku: 7200, completes: 1, completes__roku: 1 },
+  ], '2026-12-07', '2026-12-07');
+  assert.equal(r.status, 'measured');
+  assert.equal(r.playStarts, 3);
+  assert.equal(r.watchHours, 2);
+  assert.equal(r.byPlatform.roku.playStarts, 2);
+  assert.equal((await onDemandFor(async () => { throw new Error('x'); }, 'a', 'b')).status, 'unavailable');
 });
