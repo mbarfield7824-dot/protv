@@ -15,6 +15,7 @@ import { createAccount, recordVerificationSent, verificationActionSettings } fro
 import { api } from '../api';
 import AuthModal from '../components/AuthModal';
 import { AuthContext } from './authState';
+import { setInternalViewer } from '../data/internalTraffic';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -25,6 +26,9 @@ export function AuthProvider({ children }) {
   const [progress, setProgress] = useState({});
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminLoading, setAdminLoading] = useState(isFirebaseConfigured);
+
+  // Administrator playback is tagged internal in Mux Data (Executive Analytics leaves it out of audience figures).
+  useEffect(() => { setInternalViewer(isAdmin); }, [isAdmin]);
 
   useEffect(() => {
     if (!firebaseAuth) return undefined;

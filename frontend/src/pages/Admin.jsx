@@ -18,6 +18,7 @@ import { api } from '../api';
 import { CATEGORY_SUBGENRES, MUSIC_FORMAT_OPTIONS, UPLOAD_CATEGORY_OPTIONS } from '../data/categories';
 import { useAuth } from '../hooks/useAuth';
 import MarketingStudio from '../admin/MarketingStudio';
+import ExecutiveAnalytics from '../admin/ExecutiveAnalytics';
 import '../styles/Admin.css';
 import '../styles/AdminContent.css';
 import '../styles/AdminTools.css';
@@ -1043,6 +1044,7 @@ export default function Admin() {
         {visitedModes.includes('short-links') && <div hidden={mode !== 'short-links'}><AdminShortLinks /></div>}
         {visitedModes.includes('coming-soon') && <div hidden={mode !== 'coming-soon'}><AdminComingSoon /></div>}
         {visitedModes.includes('marketing-studio') && <div hidden={mode !== 'marketing-studio'}><MarketingStudio /></div>}
+        {visitedModes.includes('executive-analytics') && <div hidden={mode !== 'executive-analytics'}><ExecutiveAnalytics /></div>}
     </AdminCommandCenter>
   );
 }

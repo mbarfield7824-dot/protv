@@ -1,6 +1,7 @@
 export const ADMIN_GROUPS = [
   { title: 'Overview', items: [
     { mode: 'overview', label: 'Overview', description: 'Your PROtv administration workspace.' },
+    { mode: 'executive-analytics', label: 'Executive Analytics', description: 'Audience, viewing, platforms, content, commercial delivery and revenue, with advertiser reports and proof of play.' },
   ] },
   { title: 'Content', items: [
     { mode: 'file', label: 'Upload Content', modes: ['file', 'url', 'add-content'], description: 'Upload a file, ingest a direct URL, or prepare content with rights.' },

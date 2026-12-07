@@ -7,6 +7,7 @@ import ProTVFooter from '../components/ProTVFooter';
 import { api } from '../api';
 import { useAuth } from '../hooks/useAuth';
 import { getOrCreatePlaybackGuestId } from '../data/playbackTracking';
+import { muxInternalMetadata } from '../data/internalTraffic';
 import {
   HEARTBEAT_SECONDS,
   countdownRemaining,
@@ -161,6 +162,7 @@ function LiveProgram({ item, clock, track, onMediaError, onPlaying: onProgramPla
           video_id: spotId ? `spot:${spotId}` : item.videoId,
           video_title: item.spot ? item.spot.title : item.title,
           player_name: 'PROtv LIVE web', custom_1: 'protv-live', custom_2: entryId, ...(spotId ? { custom_3: 'spot' } : {}),
+          ...muxInternalMetadata(),
         }}
         accentColor="#4169E1"
         style={LIVE_PLAYER_STYLE}

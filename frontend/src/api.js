@@ -236,6 +236,29 @@ export const api = {
     return response;
   },
 
+  // Executive Analytics (Administrators). `path` is relative to /admin/executive.
+  async executiveRequest(path, { method = 'GET', body } = {}) {
+    const res = await fetch(`${API_URL}/admin/executive/${path}`, {
+      method, headers: await authenticatedHeaders(), cache: 'no-store', ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const response = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(response.error || 'Executive Analytics is unavailable.');
+    return response;
+  },
+
+  async downloadExecutiveCsv(path, filename) {
+    const res = await fetch(`${API_URL}/admin/executive/${path}`, { headers: await authenticatedHeaders(), cache: 'no-store' });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'The report could not be downloaded.');
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
   async getAdMeasurementReport({ from, to }) {
     const query = new URLSearchParams({ from, to });
     const res = await fetch(`${API_URL}/ads/admin/measurement?${query}`, { headers: await authenticatedHeaders(), cache: 'no-store' });
