@@ -73,7 +73,7 @@ function createExecutiveService({ store, mux, listUsers, linearAnalytics, adMeas
 
     const liveRange = clampToSource(range, 'liveAnalytics');
     const adsRange = clampToSource(range, 'adMeasurement');
-    const [ads, creatives, placements, catalogViews, external, sponsorships, providerRevenue] = await Promise.all([
+    const [ads, creatives, placements, catalogViews, external, sponsorships, providerRevenue, liveReport] = await Promise.all([
       adsRange ? adsFor(adMeasurement, adsRange.from, adsRange.to) : unavailable('Before ad measurement began.'),
       liveRange ? linearAnalytics.creativeReport({ from: liveRange.from, to: liveRange.to }).catch(() => null) : null,
       placementsFor(linearStore, range.from < '2026-11-01' ? '2026-11-01' : range.from, range.to).catch(() => null),
@@ -81,6 +81,7 @@ function createExecutiveService({ store, mux, listUsers, linearAnalytics, adMeas
       store.listExternal().catch(() => []),
       store.listSponsorships().catch(() => []),
       adRevenueTotals().catch(() => null),
+      liveRange ? linearAnalytics.report({ from: liveRange.from, to: liveRange.to }).catch(() => null) : null,
     ]);
     const allCreatives = creativeList(await linearStore.listCreatives().catch(() => []));
     const creativeType = new Map(allCreatives.map((creative) => [creative.id, creative]));
@@ -95,6 +96,7 @@ function createExecutiveService({ store, mux, listUsers, linearAnalytics, adMeas
         website: sumSection(days, 'mux'),
         websiteUniqueViewers: uniqueViewers,
         live: sumSection(days, 'live'),
+        liveByPlatform: liveReport ? measured({ rows: Object.entries(liveReport.byPlatform || {}).map(([platform, c]) => ({ platform, tuneIns: c.tuneIns || 0, videoStarts: c.videoStarts || 0, watchMinutes: Math.round((c.watchSeconds || 0) / 6) / 10, spotStarts: c.spotStarts || 0, spotCompletes: c.spotCompletes || 0 })) }, { source: 'PROtv LIVE analytics', note: 'Events from before platform reporting (Dec 7, 2026) are in the totals only.' }) : unavailable('Before PROtv LIVE measurement began.'),
         accounts,
       },
       content: {

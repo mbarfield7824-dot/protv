@@ -135,6 +135,9 @@ export default function ExecutiveAnalytics() {
             <DailyBars title="New viewer accounts per day" days={summary.daily} field="newViewerAccounts" unit="accounts" />
           </div>
 
+          <h4>PROtv LIVE by platform</h4>
+          <Rows section={a.liveByPlatform} columns={[['platform', 'Platform'], ['tuneIns', 'Tune-ins'], ['videoStarts', 'Program starts'], ['watchMinutes', 'Minutes', 1], ['spotStarts', 'Spot starts'], ['spotCompletes', 'Spot completions']]} empty="No platform-attributed LIVE viewing yet (platform reporting began Dec 7, 2026)." />
+
           <h3>Platform performance</h3>
           <p className="ea-muted">Each platform counts in its own way. Figures are shown per platform and never summed.</p>
           <table className="ea-table">

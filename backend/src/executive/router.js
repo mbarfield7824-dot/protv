@@ -138,7 +138,11 @@ function createExecutiveCronHandler({ service, secret = () => process.env.CRON_S
 // Production wiring: reuses the existing Mux client, Firebase Admin, PROtv LIVE analytics and store, ad measurement.
 function createExecutiveRouters() {
   const { db, auth, getCatalogViewMetrics } = require('../firebase');
-  const { mux } = require('../mux');
+  // Mux Data needs an access token with Mux Data (read) permission. A separate read-only token can be supplied as
+  // MUX_DATA_TOKEN_ID / MUX_DATA_TOKEN_SECRET; otherwise the existing video token is used.
+  const mux = process.env.MUX_DATA_TOKEN_ID && process.env.MUX_DATA_TOKEN_SECRET
+    ? new (require('@mux/mux-node'))({ tokenId: process.env.MUX_DATA_TOKEN_ID, tokenSecret: process.env.MUX_DATA_TOKEN_SECRET })
+    : require('../mux').mux;
   const { ExecutiveStore } = require('./store');
   const { createMuxSource } = require('./sources');
   const { LinearAnalytics } = require('../linear/analytics');

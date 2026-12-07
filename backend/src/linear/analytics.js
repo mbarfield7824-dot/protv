@@ -18,12 +18,15 @@ const SPOT_EVENTS = new Set(['spot_start', 'spot_complete']);
 const ERROR_CODES = new Set(['network', 'manifest', 'media', 'token', 'schedule', 'other']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ENTRY_ID = /^[A-Za-z0-9_-]{1,200}$/;
+// Optional player platform. Counters are also kept per platform (field__platform) so app and web viewing can be
+// told apart; events without one (older clients) count in the totals only.
+const PLATFORMS = new Set(['web', 'roku', 'android', 'ios', 'firetv', 'samsung']);
 
 class LinearEventError extends Error {}
 
 function validateLinearEvent(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new LinearEventError('An event object is required.');
-  const allowed = ['eventType', 'sessionId', 'guestId', 'entryId', 'seconds', 'code', 'creativeId'];
+  const allowed = ['eventType', 'sessionId', 'guestId', 'entryId', 'seconds', 'code', 'creativeId', 'platform'];
   if (Object.keys(body).some((key) => !allowed.includes(key))) throw new LinearEventError('The event contains unsupported fields.');
   if (!EVENT_TYPES.has(body.eventType)) throw new LinearEventError('Unsupported event type.');
   if (!UUID.test(String(body.sessionId || ''))) throw new LinearEventError('A valid session ID is required.');
@@ -41,6 +44,7 @@ function validateLinearEvent(body) {
     throw new LinearEventError(`Heartbeats report 1 to ${HEARTBEAT_MAX_SECONDS} watched seconds.`);
   }
   if (body.eventType === 'error' && !ERROR_CODES.has(body.code)) throw new LinearEventError('Unsupported error code.');
+  if (body.platform !== undefined && !PLATFORMS.has(body.platform)) throw new LinearEventError('Unsupported platform.');
   return {
     eventType: body.eventType,
     sessionId: body.sessionId.toLowerCase(),
@@ -49,6 +53,7 @@ function validateLinearEvent(body) {
     ...(body.eventType === 'heartbeat' ? { seconds: body.seconds } : {}),
     ...(body.eventType === 'error' ? { code: body.code } : {}),
     ...(SPOT_EVENTS.has(body.eventType) ? { creativeId: body.creativeId } : {}),
+    ...(body.platform ? { platform: body.platform } : {}),
   };
 }
 
@@ -106,6 +111,10 @@ function account(event, { session, eventKeyExists, viewerKeyExists, entry, now }
       if (entry) program.errors = 1;
       sessionUpdate = { errors: (session.errors || 0) + 1 };
     }
+  }
+  if (event.platform) {
+    for (const [key, value] of Object.entries({ ...daily })) if (!key.startsWith('errors_')) daily[`${key}__${event.platform}`] = value;
+    for (const [key, value] of Object.entries({ ...creative })) creative[`${key}__${event.platform}`] = value;
   }
   return { result, daily, program, creative, sessionUpdate };
 }
@@ -207,6 +216,13 @@ function summarizeCreatives(shards, { from, to }) {
     day.starts += Number(shard.starts) || 0;
     day.completes += Number(shard.completes) || 0;
     row.days[shard.date] = day;
+    for (const [key, value] of Object.entries(shard)) {
+      const split = key.match(/^(starts|completes)__([a-z]+)$/);
+      if (!split) continue;
+      row.byPlatform = row.byPlatform || {};
+      const platform = row.byPlatform[split[2]] || (row.byPlatform[split[2]] = { starts: 0, completes: 0 });
+      platform[split[1]] += Number(value) || 0;
+    }
     rows.set(shard.creativeId, row);
   }
   return {
@@ -231,6 +247,12 @@ function summarize(dailyShards, programShards, { from, to }) {
     for (const key of COUNTERS) day[key] += Number(shard[key]) || 0;
     for (const [key, value] of Object.entries(shard)) {
       if (key.startsWith('errors_')) day.errorsByCode[key.slice(7)] = (day.errorsByCode[key.slice(7)] || 0) + (Number(value) || 0);
+      const split = key.match(/^([A-Za-z]+)__([a-z]+)$/);
+      if (split && COUNTERS.includes(split[1])) {
+        day.byPlatform = day.byPlatform || {};
+        const platform = day.byPlatform[split[2]] || (day.byPlatform[split[2]] = {});
+        platform[split[1]] = (platform[split[1]] || 0) + (Number(value) || 0);
+      }
     }
     days.set(shard.date, day);
   }
@@ -244,6 +266,14 @@ function summarize(dailyShards, programShards, { from, to }) {
     programs.set(shard.entryId, program);
   }
   const totals = Object.fromEntries(COUNTERS.map((key) => [key, [...days.values()].reduce((sum, day) => sum + day[key], 0)]));
+  // Per-platform totals; whatever the platforms do not account for came from clients that did not report one.
+  const byPlatform = {};
+  for (const day of days.values()) {
+    for (const [platform, counters] of Object.entries(day.byPlatform || {})) {
+      const row = byPlatform[platform] || (byPlatform[platform] = {});
+      for (const [key, value] of Object.entries(counters)) row[key] = (row[key] || 0) + value;
+    }
+  }
   const ratio = (numerator, denominator) => (denominator ? Math.round((numerator / denominator) * 100) / 100 : 0);
   const withRates = (row) => ({
     ...row,
@@ -253,6 +283,7 @@ function summarize(dailyShards, programShards, { from, to }) {
   return {
     from, to,
     totals: { ...withRates(totals), startRate: ratio(totals.videoStarts, totals.tuneIns) },
+    byPlatform,
     days: [...days.values()].sort((left, right) => left.date.localeCompare(right.date)).map(withRates),
     programs: [...programs.values()].sort((left, right) => left.startAt.localeCompare(right.startAt)).map(withRates),
     note: 'PROtv LIVE figures are separate from on-demand views. Watch time is credited from once-a-minute heartbeats and never exceeds real elapsed time.',

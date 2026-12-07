@@ -268,7 +268,7 @@ export default function Live() {
     const guestId = getOrCreatePlaybackGuestId();
     // Sequential, so the server always sees the tune-in before a start or heartbeat from the same visit.
     queueRef.current = queueRef.current
-      .then(() => api.recordLinearEvent({ ...event, sessionId, guestId }))
+      .then(() => api.recordLinearEvent({ ...event, sessionId, guestId, platform: 'web' }))
       .catch(() => {});
   }, [sessionId, testMode]);
 
