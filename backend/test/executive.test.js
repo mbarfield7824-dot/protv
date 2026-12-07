@@ -4,7 +4,7 @@ const { classifyPageUrl, classifyAccount } = require('../src/executive/classify'
 const { periodRange, clampToSource, windows } = require('../src/executive/periods');
 const { createExecutiveService, summaryCsv, proofCsv, sumSection, toCsv } = require('../src/executive/service');
 const { registrationsFor, createMuxSource, onDemandFor } = require('../src/executive/sources');
-const { createExecutiveRouter, createExecutiveCronHandler } = require('../src/executive/router');
+const { createExecutiveRouter, createExecutiveCronHandler, muxDataCredentials } = require('../src/executive/router');
 
 test('page addresses: only public watchprotv.com pages are audience', () => {
   assert.equal(classifyPageUrl('https://watchprotv.com/player/x'), 'production');
@@ -243,4 +243,11 @@ test('on-demand daily figures before the counters began are unavailable, not zer
   assert.equal(day.onDemand.status, 'measured');
   assert.equal(day.onDemand.playStarts, 0); // a measured day with no plays is a real zero
   assert.doesNotMatch(summaryCsv(s), /measuredDays/);
+});
+
+test('Mux Data credentials are trimmed and a swapped pair is recognised', () => {
+  const id = '0b6b1c2e-1f2a-4c3d-8e4f-5a6b7c8d9e0f';
+  assert.deepEqual(muxDataCredentials({ MUX_DATA_TOKEN_ID: ` ${id}\n`, MUX_DATA_TOKEN_SECRET: '"abc DEF+/="\r\n' }), { tokenId: id, tokenSecret: 'abcDEF+/=' });
+  assert.deepEqual(muxDataCredentials({ MUX_DATA_TOKEN_ID: 'secretValue', MUX_DATA_TOKEN_SECRET: id }), { tokenId: id, tokenSecret: 'secretValue' });
+  assert.equal(muxDataCredentials({ MUX_DATA_TOKEN_ID: '', MUX_DATA_TOKEN_SECRET: 'x' }), null);
 });

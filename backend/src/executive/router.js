@@ -140,13 +140,29 @@ function createExecutiveCronHandler({ service, secret = () => process.env.CRON_S
   };
 }
 
+// The read-only Mux Data token from the environment. Values pasted into a dashboard often carry spaces or line breaks,
+// and the two are easy to swap; Mux token IDs are UUIDs, so a swap is recognisable. Values are never logged.
+const MUX_TOKEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function muxDataCredentials(env) {
+  const clean = (value) => String(value || '').replace(/\s+/g, '').replace(/^['"]|['"]$/g, '');
+  let tokenId = clean(env.MUX_DATA_TOKEN_ID);
+  let tokenSecret = clean(env.MUX_DATA_TOKEN_SECRET);
+  if (!tokenId || !tokenSecret) return null;
+  if (!MUX_TOKEN_ID.test(tokenId) && MUX_TOKEN_ID.test(tokenSecret)) {
+    [tokenId, tokenSecret] = [tokenSecret, tokenId];
+    console.warn('[executive] MUX_DATA_TOKEN_ID and MUX_DATA_TOKEN_SECRET appear to be swapped; using them the other way round.');
+  }
+  return { tokenId, tokenSecret };
+}
+
 // Production wiring: reuses the existing Mux client, Firebase Admin, PROtv LIVE analytics and store, ad measurement.
 function createExecutiveRouters() {
   const { db, auth, getCatalogViewMetrics } = require('../firebase');
   // Mux Data needs an access token with Mux Data (read) permission. A separate read-only token can be supplied as
   // MUX_DATA_TOKEN_ID / MUX_DATA_TOKEN_SECRET; otherwise the existing video token is used.
-  const mux = process.env.MUX_DATA_TOKEN_ID && process.env.MUX_DATA_TOKEN_SECRET
-    ? new (require('@mux/mux-node'))({ tokenId: process.env.MUX_DATA_TOKEN_ID, tokenSecret: process.env.MUX_DATA_TOKEN_SECRET })
+  const credentials = muxDataCredentials(process.env);
+  const mux = credentials
+    ? new (require('@mux/mux-node'))({ tokenId: credentials.tokenId, tokenSecret: credentials.tokenSecret })
     : require('../mux').mux;
   const { ExecutiveStore } = require('./store');
   const { createMuxSource } = require('./sources');
@@ -194,4 +210,4 @@ function createExecutiveRouters() {
   };
 }
 
-module.exports = { createExecutiveRouter, createExecutiveCronHandler, createExecutiveRouters, PLATFORMS, addDays, today };
+module.exports = { muxDataCredentials, createExecutiveRouter, createExecutiveCronHandler, createExecutiveRouters, PLATFORMS, addDays, today };
