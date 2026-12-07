@@ -8,6 +8,9 @@
 const { PERIODS, SOURCE_STARTS, periodRange, clampToSource, addDays, today } = require('./periods');
 const { measured, unavailable, accountFacts, registrationsFor, liveFor, adsFor, placementsFor } = require('./sources');
 
+// The PROtv LIVE store returns spots as a Map keyed by id.
+const creativeList = (value) => (value instanceof Map ? [...value.values()] : Array.isArray(value) ? value : []);
+
 const ADDITIVE = {
   mux: ['productionViews', 'productionHours', 'liveViews', 'liveHours', 'onDemandViews', 'onDemandHours', 'spotViews', 'excludedViews'],
   live: ['tuneIns', 'videoStarts', 'watchMinutes', 'spotStarts', 'spotCompletes'],
@@ -79,7 +82,7 @@ function createExecutiveService({ store, mux, listUsers, linearAnalytics, adMeas
       store.listSponsorships().catch(() => []),
       adRevenueTotals().catch(() => null),
     ]);
-    const allCreatives = await linearStore.listCreatives().catch(() => []);
+    const allCreatives = creativeList(await linearStore.listCreatives().catch(() => []));
     const creativeType = new Map(allCreatives.map((creative) => [creative.id, creative]));
     const past = (placements || []).filter((p) => p.entryStatus === 'approved' && Date.parse(p.scheduledAt) <= now());
     const byType = (list) => list.reduce((acc, p) => { const type = creativeType.get(p.creativeId)?.type || 'unknown'; acc[type] = (acc[type] || 0) + 1; return acc; }, {});
@@ -125,7 +128,7 @@ function createExecutiveService({ store, mux, listUsers, linearAnalytics, adMeas
 
   // Sponsor proof of play: every scheduled placement of the sponsor's spots, and what players actually reported.
   async function proofOfPlay({ advertiser, creativeId, from, to }) {
-    const creatives = (await linearStore.listCreatives()).filter((c) => (creativeId ? c.id === creativeId : (advertiser && String(c.advertiser || '').toLowerCase() === String(advertiser).toLowerCase())));
+    const creatives = creativeList(await linearStore.listCreatives()).filter((c) => (creativeId ? c.id === creativeId : (advertiser && String(c.advertiser || '').toLowerCase() === String(advertiser).toLowerCase())));
     if (!creatives.length) throw Object.assign(new Error('No spot matches this advertiser or spot.'), { status: 404 });
     const ids = creatives.map((c) => c.id);
     const placements = await placementsFor(linearStore, from, to, { creativeIds: ids });

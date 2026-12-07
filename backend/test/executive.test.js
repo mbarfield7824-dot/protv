@@ -121,7 +121,7 @@ function fakes(overrides = {}) {
         { id: 'b2', kind: 'break', status: 'approved', startAt: '2026-12-30T00:00:00.000Z', pod: [{ creativeId: 'sp1', durationSeconds: 30 }] },
         { id: 'b3', kind: 'break', status: 'draft', startAt: '2026-12-03T00:00:00.000Z', pod: [{ creativeId: 'sp1', durationSeconds: 30 }] },
       ].filter((e) => e.startAt >= fromIso && e.startAt < toIso); },
-      async listCreatives() { return creatives; },
+      async listCreatives() { return new Map(creatives.map((c) => [c.id, c])); }, // the real store returns a Map
     },
     getCatalogViewMetrics: async () => [{ title: 'A', websiteViews: 5, websitePlayStarts: 9 }],
     adRevenueTotals: async () => ({ grossRevenueCents: 0, providerImpressions: 0 }),

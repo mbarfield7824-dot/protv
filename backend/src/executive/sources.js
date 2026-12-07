@@ -13,11 +13,18 @@ function easternEpochRange(from, to) {
 }
 
 const hours = (ms) => Math.round((Number(ms) || 0) / 36e3) / 100;
+// Mux's own error text is safe to show Administrators (it never contains credentials) and makes failures diagnosable.
+const muxDetail = (error) => {
+  const messages = error?.error?.error?.messages || error?.error?.messages;
+  return String(Array.isArray(messages) ? messages.join(' ') : (error?.message || '')).replace(/\s+/g, ' ').slice(0, 200);
+};
 const muxError = (error) => {
   const status = error?.status || error?.statusCode;
-  if (status === 401 || status === 403) return 'The server Mux access token does not have Mux Data read permission.';
-  if (status === 400) return 'Mux Data does not hold this period (outside the plan\'s retention).';
-  return 'Mux Data could not be reached.';
+  const detail = muxDetail(error);
+  if (status === 401 || status === 403) return `The server Mux access token does not have Mux Data read permission (${status}).`;
+  if (status === 400) return `Mux Data refused the request (400): ${detail}`;
+  console.error('[executive] Mux Data request failed', { status, detail });
+  return `Mux Data could not be reached${status ? ` (${status})` : ''}.`;
 };
 
 // ---- Mux Data (website players only until the apps include the Mux Data SDK) ----------------------------------
