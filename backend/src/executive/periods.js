@@ -12,6 +12,7 @@ const SOURCE_STARTS = Object.freeze({
   adMeasurement: '2026-11-08', // automatic ad measurement went live (19:47 UTC)
   websiteViews: '2026-11-02', // first-party on-demand view counters (lifetime only)
   registrations: '2026-09-01',
+  onDemandDaily: '2026-12-07', // daily first-party on-demand counters (playbackDailyMetrics) began
 });
 
 function addDays(date, days) {

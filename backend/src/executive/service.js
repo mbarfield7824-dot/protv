@@ -46,7 +46,7 @@ function createExecutiveService({ store, mux, listUsers, getPlaybackDaily = asyn
     const ads = date >= SOURCE_STARTS.adMeasurement ? await adsFor(adMeasurement, date, date) : unavailable('Before ad measurement began (2026-11-08).');
     let registrations;
     try { registrations = registrationsFor(cachedFacts || await facts(), date, date); } catch { registrations = unavailable('Firebase Authentication could not be read.'); }
-    const onDemand = await onDemandFor(getPlaybackDaily, date, date);
+    const onDemand = date >= SOURCE_STARTS.onDemandDaily ? await onDemandFor(getPlaybackDaily, date, date) : unavailable('Before daily on-demand counters began (2026-12-07).');
     return store.saveDay(date, { mux: muxSection, live, ads, registrations, onDemand, capturedAt: { status: 'measured', at: new Date(now()).toISOString() } });
   }
 
@@ -110,7 +110,9 @@ function createExecutiveService({ store, mux, listUsers, getPlaybackDaily = asyn
         live: sumSection(days, 'live'),
         liveByPlatform: liveReport ? measured({ rows: Object.entries(liveReport.byPlatform || {}).map(([platform, c]) => ({ platform, tuneIns: c.tuneIns || 0, videoStarts: c.videoStarts || 0, watchMinutes: Math.round((c.watchSeconds || 0) / 6) / 10, spotStarts: c.spotStarts || 0, spotCompletes: c.spotCompletes || 0 })) }, { source: 'PROtv LIVE analytics', note: 'Events from before platform reporting (Dec 7, 2026) are in the totals only.' }) : unavailable('Before PROtv LIVE measurement began.'),
         accounts,
-        onDemand: await onDemandFor(getPlaybackDaily, range.from, range.to),
+        onDemand: clampToSource(range, 'onDemandDaily')
+          ? await onDemandFor(getPlaybackDaily, clampToSource(range, 'onDemandDaily').from, range.to)
+          : unavailable('Before daily on-demand counters began (2026-12-07).'),
       },
       coverage: PLATFORM_COVERAGE.map((row) => ({
         ...row,
@@ -141,6 +143,7 @@ function createExecutiveService({ store, mux, listUsers, getPlaybackDaily = asyn
         websiteHours: day.mux?.status === 'measured' ? day.mux.productionHours : null,
         liveTuneIns: day.live?.status === 'measured' ? day.live.tuneIns : null,
         newViewerAccounts: day.registrations?.status === 'measured' ? day.registrations.newViewerAccounts : null,
+        capturedAt: day.capturedAt?.at || null,
       })),
     };
   }
@@ -197,8 +200,8 @@ function summaryCsv(summary) {
     data?.status === 'measured' ? value : 'not available', data?.source || '', data?.coverage || '', data?.status === 'measured' ? (data.note || '') : (data?.reason || '')]);
   const sections = [['Website (Mux)', summary.audience.website], ['PROtv LIVE (first-party)', summary.audience.live], ['Accounts', summary.audience.accounts]];
   for (const [label, data] of sections) {
-    for (const [key, value] of Object.entries(data || {})) if (typeof value === 'number') add(label, key, value, data);
-    if (data?.status !== 'measured') add(label, 'all', '', data);
+    if (data?.status !== 'measured') { add(label, 'all', '', data); continue; }
+    for (const [key, value] of Object.entries(data)) if (typeof value === 'number' && key !== 'measuredDays') add(label, key, value, data);
   }
   add('Website (Mux)', 'uniqueBrowsers', summary.audience.websiteUniqueViewers?.value, summary.audience.websiteUniqueViewers);
   add('Commercials', 'scheduledPlacementsAired', summary.commercials.scheduled?.placementsAired, summary.commercials.scheduled);

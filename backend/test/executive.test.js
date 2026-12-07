@@ -233,3 +233,14 @@ test('first-party on-demand totals and per-platform figures are read from daily 
   assert.equal(r.byPlatform.roku.playStarts, 2);
   assert.equal((await onDemandFor(async () => { throw new Error('x'); }, 'a', 'b')).status, 'unavailable');
 });
+
+test('on-demand daily figures before the counters began are unavailable, not zero', async () => {
+  const deps = fakes({ getPlaybackDaily: async () => [] });
+  const service = createExecutiveService(deps);
+  const s = await service.summary('7d'); // Nov 30 - Dec 6, before 2026-12-07
+  assert.equal(s.audience.onDemand.status, 'unavailable');
+  const day = await service.snapshotDay('2026-12-07');
+  assert.equal(day.onDemand.status, 'measured');
+  assert.equal(day.onDemand.playStarts, 0); // a measured day with no plays is a real zero
+  assert.doesNotMatch(summaryCsv(s), /measuredDays/);
+});
