@@ -651,5 +651,53 @@
   "signer": "confirmed",
   "rating": null,
   "master": "verified"
+ },
+ "creator_episode_bb27d79d-b541-4c38-97f1-6514f016de31": {
+  "kind": "agreement",
+  "title": "Ironborn S1E1",
+  "agreement": "IRONBORN SERIES 05f6015e (Schedule E series agreement, signed 2026-11-12; doc 6689f125)",
+  "signed": "2026-11-12",
+  "ends": "2028-11-11",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
+ },
+ "creator_episode_cc9f282d-a36b-4242-8545-5a8f601ce806": {
+  "kind": "agreement",
+  "title": "Ironborn S1E2",
+  "agreement": "IRONBORN SERIES 05f6015e (Schedule E series agreement, signed 2026-11-12; doc 6689f125)",
+  "signed": "2026-11-12",
+  "ends": "2028-11-11",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
+ },
+ "creator_episode_ae5d7f76-3bad-4c1a-8e94-aec0a59c99d0": {
+  "kind": "agreement",
+  "title": "Side Peace S1E1",
+  "agreement": "PCL2-S 070a550e (SignWell 0fa756f0, fully executed 2026-12-03; Season 1 episodes 1-8)",
+  "signed": "2026-12-03",
+  "ends": "2028-12-02",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
+ },
+ "creator_episode_e2f18161-f6d0-4704-a390-bf662692a148": {
+  "kind": "agreement",
+  "title": "Truth or Dare: Survive Till Dawn S1E1",
+  "agreement": "PCL2-S b13ebff1 (SignWell 16d233e7, fully executed 2026-12-06)",
+  "signed": "2026-12-06",
+  "ends": "2028-12-05",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
  }
 }
