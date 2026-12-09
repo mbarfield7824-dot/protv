@@ -177,6 +177,18 @@
   "rating": null,
   "master": "verified"
  },
+ "creator_episode_510b0629-7f09-4f7d-b12b-d78689899f9b": {
+  "kind": "agreement",
+  "title": "Dread Head S1E2",
+  "agreement": "PCL2-S fbe83ec7 (SignWell, fully executed 2026-11-30T13:14Z; Season 1 episodes 1-12)",
+  "signed": "2026-11-30",
+  "ends": "2028-11-29",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
+ },
  "creator_20752565-9909-4c2b-9f53-c9719ca26769": {
   "kind": "agreement",
   "title": "The Lost Camp",
