@@ -987,5 +987,29 @@
   "signer": "confirmed",
   "rating": null,
   "master": "verified"
+ },
+ "creator_episode_7637d1e9-331c-47c2-88a8-21b1e1c3a782": {
+  "kind": "agreement",
+  "title": "New Kids On The Block S1E1",
+  "agreement": "PCL2-S b97c3b9b (SignWell 5d5d3cca, fully executed 2026-12-12; Season 1 episodes 1-8)",
+  "signed": "2026-12-12",
+  "ends": "2028-12-11",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
+ },
+ "creator_episode_791761ea-0ed3-4a41-94ef-8cd7abad0348": {
+  "kind": "agreement",
+  "title": "New Kids On The Block S1E2",
+  "agreement": "PCL2-S b97c3b9b (SignWell 5d5d3cca, fully executed 2026-12-12; Season 1 episodes 1-8)",
+  "signed": "2026-12-12",
+  "ends": "2028-12-11",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
  }
 }
