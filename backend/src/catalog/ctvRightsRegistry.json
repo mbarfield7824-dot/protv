@@ -1011,5 +1011,17 @@
   "signer": "confirmed",
   "rating": null,
   "master": "verified"
+ },
+ "creator_episode_39f3ecef-3903-4464-bedd-02e21b16e656": {
+  "kind": "agreement",
+  "title": "Truth or Dare: Survive Till Dawn S1E2",
+  "agreement": "PCL2-S b13ebff1 (SignWell 16d233e7, fully executed 2026-12-06)",
+  "signed": "2026-12-06",
+  "ends": "2028-12-05",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
  }
 }
