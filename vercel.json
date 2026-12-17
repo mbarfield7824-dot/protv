@@ -2,7 +2,8 @@
   "crons": [
     { "path": "/api/cron/linear-continue", "schedule": "0 10 * * *" },
     { "path": "/api/cron/executive-snapshot?run=edt", "schedule": "0 10 * * *" },
-    { "path": "/api/cron/executive-snapshot?run=est", "schedule": "0 11 * * *" }
+    { "path": "/api/cron/executive-snapshot?run=est", "schedule": "0 11 * * *" },
+    { "path": "/api/cron/search-console", "schedule": "30 12 * * *" }
   ],
   "installCommand": "npm ci && cd frontend && npm ci",
   "buildCommand": "cd frontend && npm run build",
@@ -13,6 +14,11 @@
       "includeFiles": "{frontend/dist/index.html,frontend/src/assets/me-and-my-white-friend-banner.png}"
     }
   },
+  "redirects": [
+    { "source": "/index.html", "destination": "/", "permanent": true },
+    { "source": "/shows/:slug*", "destination": "/series", "permanent": true },
+    { "source": "/:path((?!api/).+)/", "destination": "/:path", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/robots.txt",
@@ -25,7 +31,11 @@
       "headers": [
         { "key": "Link", "value": "<https://watchprotv.com/>; rel=\"canonical\"" }
       ]
-    }
+    },
+    { "source": "/creators/portal", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/api/v1/:path*", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/api/videos", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/api/videos/:path*", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
   ],
   "rewrites": [
     {
@@ -69,7 +79,7 @@
       "destination": "/api/index?path=short-links/resolve/:slug"
     },
     {
-      "source": "/((?!api/|robots\\.txt$|sitemap\\.xml$).*)",
+      "source": "/creators/portal",
       "destination": "/index.html"
     }
   ]

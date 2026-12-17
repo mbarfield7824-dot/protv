@@ -15,6 +15,7 @@ const { isFeaturedPodcast } = require('../catalog/podcasts');
 const { previewEligible } = require('../catalog/socialMetadata');
 const { podcastStructuredData } = require('../catalog/structuredData');
 const { collectionBody, withBody } = require('../catalog/seoBody');
+const { PAGES, PRIVATE_ROUTES, MOVED_ROUTES, sitePageHtml, noindexHtml } = require('../catalog/sitePages');
 
 const FLAGSHIP = { slug: 'MMWF', kind: 'podcast', destination: featured.path, active: true };
 function defaultStore() {
@@ -43,6 +44,34 @@ function createShortLinkRouters({
     res.status(404).set('X-Robots-Tag', 'noindex');
     return req.query.format === 'json' ? res.json({ error: 'This PROtv link is unavailable.' })
       : res.type('html').send(unavailableHtml());
+  };
+  // The website's own pages at a reserved name: public pages get their own title, description, canonical address
+  // and summary; personal and administrative pages are served but kept out of search; names with no page are 404s.
+  const sitePage = async (req, res, route) => {
+    if (MOVED_ROUTES[route]) return res.redirect(301, MOVED_ROUTES[route]);
+    const template = await loadTemplate();
+    if (PAGES[route]) {
+      // One address per page: /Movies and /MOVIES move to /movies.
+      if (req.params.slug !== route) return res.redirect(301, `/${route}`);
+      let videos = [];
+      let paths = null;
+      if (PAGES[route].collection) {
+        try {
+          const approved = await loadApproved();
+          paths = await publicPathsFor(approved, slugRegistry);
+          videos = paths.decorate(approved);
+        } catch (error) { console.error('Catalog unavailable for the page summary; serving the page without it:', error.message); }
+      }
+      try {
+        return res.type('html').send(sitePageHtml(template, route, { videos, paths }));
+      } catch (error) {
+        // Search metadata must never take a page down: serve the page as it was before.
+        console.error('Public page metadata unavailable; serving the plain page:', error.message);
+        return res.type('html').send(template);
+      }
+    }
+    if (PRIVATE_ROUTES.has(route)) return res.set('X-Robots-Tag', 'noindex').type('html').send(noindexHtml(template));
+    return res.status(404).set('X-Robots-Tag', 'noindex').type('html').send(noindexHtml(template, 'Page not found | PROtv'));
   };
   publicRouter.get('/artwork/brand', async (_req, res) => {
     try {
@@ -98,9 +127,10 @@ function createShortLinkRouters({
   });
   publicRouter.get('/resolve/:slug', async (req, res) => {
     try {
-      if (RESERVED.has(req.params.slug.toLowerCase())) {
+      const route = req.params.slug.toLowerCase();
+      if (RESERVED.has(route)) {
         if (req.query.format === 'json') return res.status(404).json({ error: 'Short link not found.' });
-        return res.type('html').send(await loadTemplate());
+        return await sitePage(req, res, route);
       }
       const key = slugKey(req.params.slug);
       const record = await store.get(key);

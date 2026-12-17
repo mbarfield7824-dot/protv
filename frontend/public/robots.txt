@@ -9,5 +9,18 @@ Disallow: /activate
 Disallow: /search
 Disallow: /player
 Disallow: /api/
+# Public artwork and the public catalog reads that pages need to render (posters, video thumbnails, title lists).
+# Everything else under /api/ stays closed to crawlers.
+Allow: /api/posters/
+Allow: /api/social/artwork/
+Allow: /api/short-links/artwork/
+Allow: /api/videos$
+Allow: /api/videos/categories/list
+Allow: /api/v1/catalog
+Disallow: /api/v1/catalog/titles/*/playback
+Disallow: /api/v1/catalog/titles/*/trailer/
+Disallow: /api/v1/catalog/coming-soon/promotions/
+Allow: /api/v1/linear/status
+Allow: /api/v1/linear/channel$
 
 Sitemap: https://watchprotv.com/sitemap.xml

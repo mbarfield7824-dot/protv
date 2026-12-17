@@ -149,8 +149,14 @@ test('Admin authorization, activation, crawler HTML, direct loads, errors and ex
     assert.match(html, /<noscript>/);
     assert.doesNotMatch(html, /rightsHolder|createdBy/);
   }
+  // A reserved name that is a public page gets its own search metadata and summary inside the same React shell.
   const reserved = await fetch(base + '/links/resolve/privacy');
-  assert.equal(await reserved.text(), template);
+  assert.equal(reserved.status, 200);
+  const reservedPage = await reserved.text();
+  assert.match(reservedPage, /<title>Privacy Policy \| PROtv<\/title>/);
+  assert.match(reservedPage, /<link rel="canonical" href="https:\/\/watchprotv.com\/privacy">/);
+  assert.match(reservedPage, /<div id="root"><main class="seo-summary">/);
+  assert.match(reservedPage, /<h1>Privacy Policy<\/h1>/);
   assert.equal((await fetch(base + '/links/resolve/Unassigned')).status, 404);
   assert.equal((await fetch(base + '/links/resolve/Dreadheads')).status, 404);
   assert.equal((await fetch(base + '/links/resolve/MrCeasefire')).status, 404);
