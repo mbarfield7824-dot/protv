@@ -103,8 +103,11 @@ function contentMetadata(content, kind = 'title', id = content.id) {
     ? content.contentType === 'MOVIE' ? 'video.movie'
       : ['EPISODE', 'PODCAST_EPISODE'].includes(content.contentType) ? 'video.episode' : 'video.other'
     : kind === 'series' ? 'video.tv_show' : 'website';
-  const pageTitle = name === 'PROtv' ? 'PROtv'
-    : `${name} | ${upcoming ? 'Coming Soon to PROtv' : 'Watch Free on PROtv'}`;
+  // A series or Podcast can share its name with a film ("2212"), so its search title says what it is.
+  const where = upcoming ? 'Coming Soon to PROtv'
+    : kind === 'series' ? 'Watch the Series Free on PROtv'
+      : kind === 'podcast' ? 'Watch the Podcast Free on PROtv' : 'Watch Free on PROtv';
+  const pageTitle = name === 'PROtv' ? 'PROtv' : `${name} | ${where}`;
   return { title: name, pageTitle, description, type, image: `${ORIGIN}/api/social/artwork/${kind}/${encodeURIComponent(id)}?v=${version}` };
 }
 

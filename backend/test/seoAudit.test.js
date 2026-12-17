@@ -101,6 +101,7 @@ test('movie pages sit under Movies; series pages list their seasons', async (con
   assert.match(html, /A complete synopsis[^"]*\.">/, 'a full synopsis is left as written');
 
   const series = await (await fetch(`${base}/series/${seriesKey('Public Series')}/html`)).text();
+  assert.match(series, /<title>Public Series \| Watch the Series Free on PROtv<\/title>/, 'distinct from a film of the same name');
   const [data, crumbs] = jsonLd(series);
   assert.equal(data['@type'], 'TVSeries');
   assert.deepEqual(data.containsSeason.map((season) => season.seasonNumber), [1]);
