@@ -11,7 +11,7 @@ const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }
 const account = { email: 'reader@protv-test.iam.gserviceaccount.com', key: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
 const NOW = Date.parse('2026-12-17T12:00:00Z');
 
-function fakeGoogle({ sites = [{ siteUrl: 'sc-domain:watchprotv.com', permissionLevel: 'siteRestrictedUser' }], failWith = null, verdicts = {} } = {}) {
+function fakeGoogle({ sites = [{ siteUrl: 'sc-domain:watchprotv.com', permissionLevel: 'siteRestrictedUser' }], failWith = null, verdicts = {}, inspectionRefused = false } = {}) {
   const calls = [];
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
   const fetchImpl = async (url, options = {}) => {
@@ -32,6 +32,7 @@ function fakeGoogle({ sites = [{ siteUrl: 'sc-domain:watchprotv.com', permission
     }
     if (url.endsWith('/sitemaps')) return json({ sitemap: [{ path: 'https://watchprotv.com/sitemap.xml', lastDownloaded: '2026-12-16T00:00:00Z', errors: '0', warnings: '0', contents: [{ type: 'web', submitted: '90' }] }] });
     if (url.endsWith('/v1/urlInspection/index:inspect')) {
+      if (inspectionRefused) return json({ error: { message: 'User does not have sufficient permission for site' } }, 403);
       const { inspectionUrl } = JSON.parse(options.body);
       const verdict = verdicts[inspectionUrl] || 'PASS';
       return json({ inspectionResult: { indexStatusResult: { verdict, coverageState: verdict === 'PASS' ? 'Submitted and indexed' : 'Discovered - currently not indexed' } } });
@@ -131,4 +132,19 @@ test('Search Console routes are Administrator-only and the daily sync needs the 
   assert.equal((await fetch(`${base}/cron`)).status, 401);
   const cron = await fetch(`${base}/cron`, { headers: { Authorization: 'Bearer secret' } });
   assert.deepEqual(await cron.json(), { performance: 'measured', indexing: 'measured', counts: { inspected: 1, indexed: 1 } });
+});
+
+test('when Google refuses page inspection but performance works, the panel says so instead of repeating setup', async () => {
+  const google = fakeGoogle({ inspectionRefused: true });
+  const store = memoryStore();
+  const service = createSearchConsoleService({
+    client: createSearchConsoleClient({ account, fetchImpl: google.fetchImpl, now: () => NOW }),
+    store, now: () => NOW, sitemapUrls: async () => ['https://watchprotv.com/'],
+  });
+  assert.equal((await service.sync()).status, 'measured');
+  const result = await service.inspectSitemap();
+  assert.equal(result.kind, 'inspection-permission');
+  assert.match(result.reason, /Full/);
+  assert.equal(result.setup, undefined);
+  assert.equal(store.saved.indexing, undefined, 'no invented indexing figures are stored');
 });

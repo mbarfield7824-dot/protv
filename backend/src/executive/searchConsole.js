@@ -224,6 +224,13 @@ function createSearchConsoleService({ client, store, sitemapUrls, siteHealth = n
         return value;
       } catch (error) {
         if (!(error instanceof SearchConsoleError)) throw error;
+        // Performance can work while URL Inspection is refused: Google does not clearly document whether a
+        // "Restricted" user may inspect pages. Say so plainly instead of repeating the setup steps.
+        const saved = error.kind === 'no-access' ? await store.latest().catch(() => ({})) : {};
+        if (saved.performance?.status === 'measured') {
+          return { status: 'unavailable', kind: 'inspection-permission',
+            reason: 'Google refused page inspection for this account, although search performance works. Page inspection may need "Full" permission for the service account in Search Console (Settings, Users and permissions). That is an owner decision; the performance figures are unaffected.' };
+        }
         return describe(error);
       }
     },
