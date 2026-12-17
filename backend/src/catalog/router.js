@@ -13,6 +13,7 @@ const { seriesStructuredData, podcastStructuredData } = require('./structuredDat
 const { collectionBody, withBody, podcastPath } = require('./seoBody');
 const { publishedMs, isoDate } = require('./seoDates');
 const { breadcrumbData, breadcrumbNav } = require('./sitePages');
+const { withInitialData } = require('./initialData');
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const { signPlayback } = require('../mux');
@@ -332,6 +333,10 @@ function createCatalogRouter({
             breadcrumb: breadcrumbNav(trail) })
           : collectionBody({ title: content.title, byline: text(content.host) ? `With ${text(content.host)}` : '',
             description: content.description, image, episodes: content.episodes, breadcrumb: breadcrumbNav(trail) }));
+      // The series page shows this series at once from the page itself, not after a second request (soft 404 fix).
+      if (kind === 'series') {
+        return res.type('html').send(withInitialData(html, new URL(canonical).pathname, { seriesDetails: { items: [content] } }));
+      }
       return res.type('html').send(html);
     } catch (error) {
       console.error('Failed to render public title metadata:', error);

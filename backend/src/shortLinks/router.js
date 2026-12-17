@@ -10,12 +10,13 @@ const { defaultSlugRegistry, publicPathsFor } = require('../catalog/slugs');
 const { shareHtml, socialMetadata, unavailableHtml } = require('./html');
 const { renderFallback } = require('../catalog/socialArtwork');
 const featured = require('../../../shared/featuredPodcast.json');
-const { podcastCatalog } = require('../catalog/readModel');
+const { browse, podcastCatalog } = require('../catalog/readModel');
 const { isFeaturedPodcast } = require('../catalog/podcasts');
 const { previewEligible } = require('../catalog/socialMetadata');
 const { podcastStructuredData } = require('../catalog/structuredData');
 const { collectionBody, withBody } = require('../catalog/seoBody');
 const { PAGES, PRIVATE_ROUTES, MOVED_ROUTES, sitePageHtml, noindexHtml } = require('../catalog/sitePages');
+const { viewerCatalog, withInitialData } = require('../catalog/initialData');
 
 const FLAGSHIP = { slug: 'MMWF', kind: 'podcast', destination: featured.path, active: true };
 function defaultStore() {
@@ -55,15 +56,20 @@ function createShortLinkRouters({
       if (req.params.slug !== route) return res.redirect(301, `/${route}`);
       let videos = [];
       let paths = null;
+      let initial = null;
       if (PAGES[route].collection) {
         try {
           const approved = await loadApproved();
           paths = await publicPathsFor(approved, slugRegistry);
           videos = paths.decorate(approved);
+          // Music shows its titles at once from the page itself (soft 404 fix): the same list as the
+          // website's own /api/v1/catalog?view=music request returns to this visitor.
+          if (route === 'music') initial = { music: { items: browse(paths.decorate(viewerCatalog(approved, req)), { view: 'music' }) } };
         } catch (error) { console.error('Catalog unavailable for the page summary; serving the page without it:', error.message); }
       }
       try {
-        return res.type('html').send(sitePageHtml(template, route, { videos, paths }));
+        const html = sitePageHtml(template, route, { videos, paths });
+        return res.type('html').send(initial ? withInitialData(html, `/${route}`, initial) : html);
       } catch (error) {
         // Search metadata must never take a page down: serve the page as it was before.
         console.error('Public page metadata unavailable; serving the plain page:', error.message);

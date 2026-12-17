@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
+import { initialData } from '../utils/initialData';
 import ProTVFooter from '../components/ProTVFooter';
 import ProTVHeader from '../components/ProTVHeader';
 import ProTVShell from '../components/ProTVShell';
@@ -16,8 +17,9 @@ function episodeRuntime(episode) {
 
 export default function SeriesDetail() {
   const { seriesKey } = useParams();
-  const [seriesCatalog, setSeriesCatalog] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // The page carries this series' details, so it shows at once (also to search engines); the full list still loads.
+  const [seriesCatalog, setSeriesCatalog] = useState(() => initialData('seriesDetails')?.items || []);
+  const [loading, setLoading] = useState(() => !initialData('seriesDetails')?.items?.length);
   const [season, setSeason] = useState(null);
   const [trailerOpen, setTrailerOpen] = useState(false);
   const [error, setError] = useState('');
@@ -85,8 +87,8 @@ export default function SeriesDetail() {
         <main className="series-page series-page--state">
           <section className="series-empty">
             <p className="series-kicker">PROtv Series</p>
-            <h1>{error || 'Series not found'}</h1>
-            <p>This series may no longer be available.</p>
+            <h1>{error ? 'This series could not load right now' : 'Series not found'}</h1>
+            <p>{error ? 'Please try again in a moment.' : 'This series may no longer be available.'}</p>
             <Link className="series-button" to="/series">Back to Series</Link>
           </section>
         </main>

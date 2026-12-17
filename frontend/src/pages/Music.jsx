@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { initialData } from '../utils/initialData';
 import ProTVFooter from '../components/ProTVFooter';
 import ProTVHeader from '../components/ProTVHeader';
 import MoviePreview from '../components/MoviePreview';
@@ -12,30 +13,32 @@ import '../styles/Movies.css';
 import '../styles/Music.css';
 
 export default function Music() {
-  const [videos, setVideos] = useState([]);
+  // The page carries its Music list, so titles show at once (also to search engines); it is refreshed quietly.
+  const [embedded] = useState(() => initialData('music')?.items || null);
+  const [videos, setVideos] = useState(() => (embedded || []).map((video) => normalizeMusicTitle(video, FALLBACK_POSTER)));
   const [selectedFormat, setSelectedFormat] = useState('all');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!embedded);
   const [error, setError] = useState('');
   const [previewVideo, setPreviewVideo] = useState(null);
 
-  const loadMusic = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const loadMusic = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) { setLoading(true); setError(''); }
     try {
       const items = await api.getMusicCatalog();
       setVideos(items.map((video) => normalizeMusicTitle(video, FALLBACK_POSTER)));
     } catch (loadError) {
       console.error('Failed to load Music catalog:', loadError);
-      setError(loadError.message || 'The Music catalog is temporarily unavailable.');
+      // A quiet refresh keeps the titles already shown.
+      if (!quiet) setError(loadError.message || 'The Music catalog is temporarily unavailable.');
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const loadTimer = window.setTimeout(() => { void loadMusic(); }, 0);
+    const loadTimer = window.setTimeout(() => { void loadMusic({ quiet: Boolean(embedded) }); }, 0);
     return () => window.clearTimeout(loadTimer);
-  }, [loadMusic]);
+  }, [embedded, loadMusic]);
 
   const visibleVideos = useMemo(
     () => videos.filter((video) => matchesMusicFormat(video, selectedFormat)),
