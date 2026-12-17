@@ -97,6 +97,7 @@ const { createExecutiveRouters } = require('./executive/router');
 const executive = createExecutiveRouters();
 app.use(`${apiPrefix}/admin/executive`, executive.adminRouter);
 app.get(`${apiPrefix}/cron/executive-snapshot`, executive.cronHandler);
+app.get(`${apiPrefix}/cron/search-console`, executive.searchConsoleCronHandler);
 // PROtv Marketing Studio (Administrators), anonymous campaign measurement, platform OAuth returns, and the publishing
 // dispatcher (called by the portal render worker every few minutes, signed with the shared publishing secret).
 const { createMarketingRouters } = require('./marketing/router');

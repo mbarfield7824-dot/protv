@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { audienceReportPdf, downloadPdf, fmt, proofOfPlayPdf, usd } from './executiveReports';
+import SearchConsolePanel from './SearchConsolePanel';
 import '../styles/ExecutiveAnalytics.css';
 
 const PERIODS = [['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['90d', 'Last 90 days'], ['ytd', 'Year to date'], ['lifetime', 'Lifetime']];
@@ -235,6 +236,8 @@ export default function ExecutiveAnalytics() {
             <tbody>{proof.scheduled.placements.slice(0, 200).map((p, i) => <tr key={i}><td>{new Date(p.scheduledAt).toLocaleString('en-US', { timeZone: 'America/New_York' })}</td><td>{p.spot}</td><td>{p.durationSeconds} s</td><td>{p.status}</td></tr>)}</tbody></table>
         </div>
       )}
+
+      <SearchConsolePanel />
 
       <h3>Staff and test accounts</h3>
       <p className="ea-muted">The PROtv domain, the owner’s addresses and Administrator accounts are excluded automatically. Add other staff or test accounts here (one per line). Kept private to Administrators.</p>

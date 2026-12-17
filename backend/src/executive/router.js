@@ -19,10 +19,24 @@ function sendCsv(res, name, body) {
   return res.send(`﻿${body}`);
 }
 
-function createExecutiveRouter({ service, store, verifyAdmin, audit = async () => {} }) {
+function createExecutiveRouter({ service, store, verifyAdmin, audit = async () => {}, searchConsole = null }) {
   const router = express.Router();
   router.use(verifyAdmin);
   router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
+  // Google Search (Search Console): impressions and clicks from Google Search, sitemap status and page indexing.
+  // Reported on their own; never combined with website visits or video views.
+  if (searchConsole) {
+    router.get('/search-console', async (req, res) => {
+      try { return res.json(await searchConsole.status()); } catch (error) { return fail(res, error, 'Search Console'); }
+    });
+    router.post('/search-console/sync', async (req, res) => {
+      try { return res.json(await searchConsole.sync()); } catch (error) { return fail(res, error, 'Search Console'); }
+    });
+    router.post('/search-console/inspect', async (req, res) => {
+      try { return res.json(await searchConsole.inspectSitemap()); } catch (error) { return fail(res, error, 'page indexing'); }
+    });
+  }
 
   router.get('/summary', async (req, res) => {
     const period = PERIODS.includes(req.query.period) ? req.query.period : '30d';
@@ -202,10 +216,50 @@ function createExecutiveRouters() {
     ownerEmail: process.env.OWNER_EMAIL || '',
   });
   const audit = (event) => require('../adminBot/adminAudit').logAdminEvent(event);
+  const searchConsole = createProductionSearchConsole(db);
   return {
-    adminRouter: createExecutiveRouter({ service, store, verifyAdmin: require('../middleware/auth').verifyAdmin, audit }),
+    adminRouter: createExecutiveRouter({ service, store, verifyAdmin: require('../middleware/auth').verifyAdmin, audit, searchConsole }),
     cronHandler: createExecutiveCronHandler({ service }),
+    searchConsoleCronHandler: createSearchConsoleCronHandler({ searchConsole }),
   };
 }
 
-module.exports = { muxDataCredentials, createExecutiveRouter, createExecutiveCronHandler, createExecutiveRouters, PLATFORMS, addDays, today };
+// Search Console reads PROtv's own public sitemap (the same one Google is given) for the pages to inspect.
+function createProductionSearchConsole(db) {
+  const {
+    serviceAccountFrom, createSearchConsoleClient, createSearchConsoleStore, createSearchConsoleService,
+  } = require('./searchConsole');
+  const sitemapUrls = async () => {
+    const { getApprovedVideos } = require('../firebase');
+    const { catalogSitemap } = require('../catalog/sitemap');
+    const { defaultSlugRegistry, publicPathsFor } = require('../catalog/slugs');
+    const videos = await getApprovedVideos();
+    const xml = catalogSitemap(videos, await publicPathsFor(videos, defaultSlugRegistry()));
+    return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1].replace(/&amp;/g, '&').replace(/&apos;/g, "'"));
+  };
+  return createSearchConsoleService({
+    client: createSearchConsoleClient({ account: serviceAccountFrom(process.env) }),
+    store: createSearchConsoleStore(db), sitemapUrls,
+  });
+}
+
+// Daily Search Console sync (performance, sitemaps, page indexing). Separate from the 6 AM snapshot cron, so a
+// Search Console problem can never affect the existing measurements. Vercel sends "Authorization: Bearer $CRON_SECRET".
+function createSearchConsoleCronHandler({ searchConsole, secret = () => process.env.CRON_SECRET }) {
+  return async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const expected = secret();
+    if (!expected) return res.status(503).json({ error: 'Search Console sync is not configured.' });
+    if (req.get('Authorization') !== `Bearer ${expected}`) return res.status(401).json({ error: 'Not authorized.' });
+    try {
+      const performance = await searchConsole.sync();
+      const indexing = performance.status === 'measured' ? await searchConsole.inspectSitemap() : null;
+      return res.json({ performance: performance.status, indexing: indexing?.status || 'skipped', ...(indexing?.counts ? { counts: indexing.counts } : {}) });
+    } catch (error) {
+      console.error('[executive] Search Console sync failed', error);
+      return res.status(500).json({ error: 'Search Console sync failed.' });
+    }
+  };
+}
+
+module.exports = { muxDataCredentials, createExecutiveRouter, createExecutiveCronHandler, createSearchConsoleCronHandler, createExecutiveRouters, PLATFORMS, addDays, today };
