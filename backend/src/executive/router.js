@@ -237,13 +237,15 @@ function createProductionSearchConsole(db) {
     const xml = catalogSitemap(videos, await publicPathsFor(videos, defaultSlugRegistry()));
     return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1].replace(/&amp;/g, '&').replace(/&apos;/g, "'"));
   };
+  const { createSiteHealthCheck, createSiteHealthStore } = require('./siteHealth');
   return createSearchConsoleService({
     client: createSearchConsoleClient({ account: serviceAccountFrom(process.env) }),
     store: createSearchConsoleStore(db), sitemapUrls,
+    siteHealth: { check: createSiteHealthCheck(), store: createSiteHealthStore(db) },
   });
 }
 
-// Daily Search Console sync (performance, sitemaps, page indexing). Separate from the 6 AM snapshot cron, so a
+// Daily Search Console sync (performance and sitemaps daily, page indexing weekly) and the site health check. Separate from the 6 AM snapshot cron, so a
 // Search Console problem can never affect the existing measurements. Vercel sends "Authorization: Bearer $CRON_SECRET".
 function createSearchConsoleCronHandler({ searchConsole, secret = () => process.env.CRON_SECRET }) {
   return async (req, res) => {
@@ -252,9 +254,7 @@ function createSearchConsoleCronHandler({ searchConsole, secret = () => process.
     if (!expected) return res.status(503).json({ error: 'Search Console sync is not configured.' });
     if (req.get('Authorization') !== `Bearer ${expected}`) return res.status(401).json({ error: 'Not authorized.' });
     try {
-      const performance = await searchConsole.sync();
-      const indexing = performance.status === 'measured' ? await searchConsole.inspectSitemap() : null;
-      return res.json({ performance: performance.status, indexing: indexing?.status || 'skipped', ...(indexing?.counts ? { counts: indexing.counts } : {}) });
+      return res.json(await searchConsole.daily());
     } catch (error) {
       console.error('[executive] Search Console sync failed', error);
       return res.status(500).json({ error: 'Search Console sync failed.' });

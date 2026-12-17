@@ -60,6 +60,7 @@ export default function SearchConsolePanel() {
   const performance = state?.performance;
   const indexing = state?.indexing;
   const history = state?.indexingHistory || [];
+  const health = state?.health;
   return (
     <>
       <h3>Google Search (Search Console)</h3>
@@ -123,6 +124,32 @@ export default function SearchConsolePanel() {
               <tbody>{indexing.pages.map((row) => <tr key={row.url}><td>{row.url.replace('https://watchprotv.com', '') || '/'}</td><td>{row.coverageState || row.verdict}</td><td>{when(row.lastCrawlTime)}</td></tr>)}</tbody>
             </table>
           </details>
+        </>
+      )}
+      <h4>Search health check (daily, automatic)</h4>
+      {!health?.checkedAt && <p className="ea-muted">Not run yet. It runs every day at 7:30 AM Eastern with the Search Console sync.</p>}
+      {health?.checkedAt && (
+        <>
+          <p className="ea-muted">Last checked {when(health.checkedAt)}: the sitemap, robots.txt, every sitemap page (status, noindex, title, description, canonical, heading), internal links and a missing-page test, read the way Google reads them.</p>
+          {health.alerts?.length > 0
+            ? <div className="ea-notice" role="status"><ul>{health.alerts.map((alert) => <li key={alert}>{alert}</li>)}</ul></div>
+            : <p className="ea-muted">No alerts.</p>}
+          <div className="ea-grid">
+            <Figure label="Sitemap pages" value={fmt(health.counts?.sitemapPages)} source="Health check" />
+            <Figure label="Pages with no problems" value={fmt(health.counts?.healthyPages)} source="Health check" />
+            <Figure label="Broken internal links" value={fmt(health.counts?.brokenLinks)} source="Health check" />
+            <Figure label="Problems found" value={fmt(health.counts?.issues)} source="Health check" />
+          </div>
+          {health.searchChanges?.status === 'measured' && (
+            <p className="ea-muted">Google Search, last 7 reported days ({health.searchChanges.current.from} to {health.searchChanges.current.to}): {fmt(health.searchChanges.current.impressions)} impressions, {fmt(health.searchChanges.current.clicks)} clicks; the 7 days before: {fmt(health.searchChanges.previous.impressions)} impressions, {fmt(health.searchChanges.previous.clicks)} clicks.</p>
+          )}
+          {health.issues?.length > 0 && (
+            <table className="ea-table">
+              <thead><tr><th>Address</th><th>Problem</th></tr></thead>
+              <tbody>{health.issues.map((row) => <tr key={`${row.url} ${row.problem}`}><td>{row.url.replace(/https:\/\/watchprotv\.com/g, '') || '/'}</td><td>{row.problem}</td></tr>)}</tbody>
+            </table>
+          )}
+          {health.history?.length > 1 && <Bars title="Search health problems, by check date" days={health.history} field="issues" />}
         </>
       )}
     </>

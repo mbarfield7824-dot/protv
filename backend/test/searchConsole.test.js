@@ -113,7 +113,8 @@ test('missing access, a disabled API or no credentials explain the exact setup i
 });
 
 test('Search Console routes are Administrator-only and the daily sync needs the cron secret', async (context) => {
-  const searchConsole = { status: async () => ({ ok: true }), sync: async () => ({ status: 'measured' }), inspectSitemap: async () => ({ status: 'measured', counts: { inspected: 1, indexed: 1 } }) };
+  const searchConsole = { status: async () => ({ ok: true }), sync: async () => ({ status: 'measured' }), inspectSitemap: async () => ({ status: 'measured', counts: { inspected: 1, indexed: 1 } }),
+    daily: async () => ({ performance: 'measured', indexing: 'measured', counts: { inspected: 1, indexed: 1 } }) };
   const app = express();
   app.use(express.json());
   app.use('/exec', createExecutiveRouter({

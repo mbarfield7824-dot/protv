@@ -175,16 +175,19 @@ async function inBatches(items, size, worker) {
   return results;
 }
 
-function createSearchConsoleService({ client, store, sitemapUrls, now = () => Date.now() }) {
+function createSearchConsoleService({ client, store, sitemapUrls, siteHealth = null, now = () => Date.now() }) {
   const describe = (error) => ({
     status: 'unavailable', kind: error.kind || 'error', reason: error.message,
     ...(['not-configured', 'no-access', 'api-disabled', 'auth'].includes(error.kind) ? { setup: SETUP } : {}),
   });
 
-  return {
+  const service = {
     async status() {
-      const saved = await store.latest().catch(() => ({}));
-      return { serviceAccount: client.accountEmail, setup: SETUP, ...saved };
+      const [saved, health] = await Promise.all([
+        store.latest().catch(() => ({})),
+        siteHealth ? siteHealth.store.latest().catch(() => null) : null,
+      ]);
+      return { serviceAccount: client.accountEmail, setup: SETUP, ...saved, ...(health ? { health } : {}) };
     },
     async sync() {
       try {
@@ -224,7 +227,36 @@ function createSearchConsoleService({ client, store, sitemapUrls, now = () => Da
         return describe(error);
       }
     },
+    // The daily cron: performance and sitemaps every day; page indexing once a week (to keep API use low);
+    // then the site health check and alerts. Each part is independent, so one failing never stops the others.
+    async daily({ inspectEveryDays = 7 } = {}) {
+      const saved = await store.latest().catch(() => ({}));
+      const performance = await service.sync();
+      const lastInspected = Date.parse(saved.indexing?.checkedAt || '') || 0;
+      const inspectionDue = now() - lastInspected >= (inspectEveryDays * 24 - 2) * 3600000;
+      const indexing = performance.status === 'measured' && inspectionDue ? await service.inspectSitemap() : null;
+      let health = null;
+      if (siteHealth) {
+        const { healthAlerts } = require('./siteHealth');
+        const previous = await siteHealth.store.latest().catch(() => null);
+        let site;
+        try { site = await siteHealth.check(); } catch (error) { site = { status: 'unavailable', reason: error.message, counts: {}, issues: [] }; }
+        const { alerts, syncFailures, changes } = healthAlerts({ site, performance, previousSyncFailures: previous?.syncFailures || 0 });
+        const checkedAt = site.checkedAt || new Date(now()).toISOString();
+        health = { ...site, checkedAt, date: checkedAt.slice(0, 10), alerts, syncFailures, searchChanges: changes,
+          searchConsole: performance.status === 'measured' ? 'measured' : (performance.kind || 'unavailable') };
+        await siteHealth.store.save(health);
+        if (alerts.length) console.warn('[search-health]', alerts.join(' | '));
+      }
+      return {
+        performance: performance.status,
+        indexing: indexing?.status || (inspectionDue ? 'skipped' : 'not-due'),
+        ...(indexing?.counts ? { counts: indexing.counts } : {}),
+        ...(health ? { health: { issues: health.counts?.issues ?? null, alerts: health.alerts.length } } : {}),
+      };
+    },
   };
+  return service;
 }
 
 module.exports = {
