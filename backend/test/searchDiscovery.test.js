@@ -64,7 +64,7 @@ test('Podcast and series pages carry their real title, synopsis, artwork and epi
   assert.match(podcast, /<h1>Other Talk<\/h1>/);
   assert.match(podcast, /With Host Name/);
   assert.match(podcast, /<p>First paragraph\.<\/p><p>Second paragraph\.<\/p>/);
-  assert.match(podcast, /<img src="https:\/\/images.example.test\/other.png" alt="Other Talk">/);
+  assert.match(podcast, /<img src="https:\/\/images.example.test\/other.png" alt="Other Talk poster artwork">/);
   assert.match(podcast, /<a href="https:\/\/watchprotv.com\/title\/other-ep">Episode 1: Pilot Talk<\/a>/);
   assert.doesNotMatch(podcast, /Held Talk/);
   assert.match(podcast, /<script src="\/assets\/app.js"><\/script>/, 'the app still starts and replaces the summary');

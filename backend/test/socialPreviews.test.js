@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createCatalogRouter } = require('../src/catalog/router');
 const { createSocialArtworkRouter, renderArtwork, renderFallback, downloadArtwork } = require('../src/catalog/socialArtwork');
-const { previewContent, contentMetadata, publicArtworkUrl } = require('../src/catalog/socialMetadata');
+const { previewContent, contentMetadata, publicArtworkUrl, displayName } = require('../src/catalog/socialMetadata');
 const { destinationMetadata } = require('../src/shortLinks/metadata');
 const { shareHtml } = require('../src/shortLinks/html');
 const { seriesKey } = require('../src/catalog/readModel');
@@ -54,7 +54,9 @@ test('all direct content routes provide exact initial metadata to every crawler 
       assert.equal(response.status, 200, `${route} ${agent}`);
       assert.equal(response.headers.get('cache-control'), 'no-store');
       const html = await response.text();
-      assert.ok(html.includes(`<meta property="og:title" content="${title} | PROtv">`));
+      // Episodes are named with their series (catalog/socialMetadata.js displayName).
+      const shown = route.startsWith('titles/') ? displayName([film, episode, podcastEpisode, music].find((item) => `/title/${item.id}` === canonical)) : title;
+      assert.ok(html.includes(`<meta property="og:title" content="${shown} | PROtv">`), `${route} ${shown}`);
       assert.ok(html.includes(`<meta property="og:url" content="https://watchprotv.com${canonical}">`));
       assert.ok(html.includes(`<meta property="og:type" content="${type}">`));
       assert.match(html, /twitter:card" content="summary_large_image"/);

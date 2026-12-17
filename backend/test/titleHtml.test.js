@@ -17,16 +17,16 @@ const record = {
 test('title HTML provides exact metadata while preserving the React shell', () => {
   const html = titleHtml(template, record);
   for (const tag of [
-    '<title>Real Title | PROtv</title>',
-    '<meta name="description" content="Real description.">',
+    '<title>Real Title | Watch Free on PROtv</title>',
+    '<meta name="description" content="Real description. Watch free on PROtv.">',
     '<link rel="canonical" href="https://watchprotv.com/title/public">',
     '<meta property="og:title" content="Real Title | PROtv">',
-    '<meta property="og:description" content="Real description.">',
+    '<meta property="og:description" content="Real description. Watch free on PROtv.">',
     '<meta property="og:url" content="https://watchprotv.com/title/public">',
     '<meta property="og:type" content="video.movie">',
     '<meta name="twitter:card" content="summary_large_image">',
     '<meta name="twitter:title" content="Real Title | PROtv">',
-    '<meta name="twitter:description" content="Real description.">',
+    '<meta name="twitter:description" content="Real description. Watch free on PROtv.">',
     '<meta property="og:image" content="https://watchprotv.com/api/social/artwork/title/public?v=',
     '<meta name="twitter:image" content="https://watchprotv.com/api/social/artwork/title/public?v=',
     '<script src="/assets/app.js"></script>', '<div id="root"><main',
@@ -45,7 +45,8 @@ test('initial JSON cannot terminate its script or inject executable markup', () 
   const json = html.match(/<script id="protv-initial-title" type="application\/json">([^]*?)<\/script>/)[1];
   assert.deepEqual(JSON.parse(json), title);
   assert.doesNotMatch(json, /[<>&\u2028\u2029]/);
-  assert.equal((html.match(/<script\b/g) || []).length, 3);
+  // The app bundle, the title's JSON-LD, its breadcrumb JSON-LD and the initial title data.
+  assert.equal((html.match(/<script\b/g) || []).length, 4);
   assert.ok(html.includes('<h1>&lt;/script&gt;&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</h1>'));
   assert.equal((html.match(/<main\b/g) || []).length, 1);
 });
@@ -121,13 +122,13 @@ test('missing fields use content-aware fallbacks and unsafe or absent artwork us
   for (const thumbnailUrl of ['', 'javascript:alert(1)', 'data:image/png;base64,test',
     '/poster.jpg', 'https://user:password@example.com/poster.jpg', 'not a URL']) {
     const html = titleHtml(template, { ...record, description: null, thumbnailUrl });
-    assert.ok(html.includes('name="description" content="Watch Real Title on PROtv."'));
+    assert.ok(html.includes('name="description" content="Watch Real Title free on PROtv, the home of independent entertainment."'));
     assert.ok(html.includes('og:image" content="https://watchprotv.com/api/social/artwork/title/public?v='));
     assert.ok(html.includes('twitter:image" content="https://watchprotv.com/api/social/artwork/title/public?v='));
     assert.equal(html.includes('content="javascript:'), false);
   }
   const html = titleHtml(template, { ...record, title: null, description: null, thumbnailUrl: '' });
-  assert.ok(html.includes('<title>PROtv | PROtv</title>'));
+  assert.ok(html.includes('<title>PROtv</title>'));
   assert.ok(html.includes('name="description" content="Discover approved films, series, podcasts and music on PROtv."'));
   assert.ok(titleHtml(template, { ...record, heroImageUrl: 'https://images.example/hero.jpg' })
     .includes('og:image" content="https://watchprotv.com/api/social/artwork/title/public?v='));
@@ -153,7 +154,7 @@ test('eligible title requests serve initial HTML and keep JSON/playback routes i
   assert.match(response.headers.get('content-type'), /^text\/html/);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const html = await response.text();
-  assert.ok(html.includes('<title>Real Title | PROtv</title>'));
+  assert.ok(html.includes('<title>Real Title | Watch Free on PROtv</title>'));
   assert.ok(html.includes('<h1>Real Title</h1>'));
   const initial = JSON.parse(html.match(/type="application\/json">([^]*?)<\/script>/)[1]);
   assert.equal(initial.id, record.id);
@@ -218,7 +219,7 @@ test('built HTML includes homepage metadata and supplies the real React assets f
   assert.ok(built.includes('name="description"'));
   assert.match(built, /src="\/assets\/[^"]+\.js"/);
   const html = titleHtml(built, record);
-  assert.ok(html.includes('<title>Real Title | PROtv</title>'));
+  assert.ok(html.includes('<title>Real Title | Watch Free on PROtv</title>'));
   assert.deepEqual(html.match(/<(script|link)[^>]+(?:src|href)="\/assets\/[^>]+>/g),
     built.match(/<(script|link)[^>]+(?:src|href)="\/assets\/[^>]+>/g));
 });

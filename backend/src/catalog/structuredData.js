@@ -19,7 +19,8 @@ function yearDate(value) {
 const { episodeName, episodeUrl, listedEpisodes, paragraphs } = require('./seoBody');
 
 // parent: { name, url } of the show an episode belongs to, when that show has a public page.
-function titleStructuredData(content, canonical, artworkUrl, parent = null) {
+// uploadDate: when PROtv published this video (catalog/seoDates.js), an ISO string, or null when unknown.
+function titleStructuredData(content, canonical, artworkUrl, parent = null, { uploadDate = null } = {}) {
   const name = content.contentType === 'EPISODE' && typeof content.episodeTitle === 'string'
     && content.episodeTitle.trim() ? content.episodeTitle.trim() : content.title;
   if (typeof name !== 'string' || !name.trim()) return null;
@@ -37,10 +38,12 @@ function titleStructuredData(content, canonical, artworkUrl, parent = null) {
   if (artworkUrl) media.thumbnailUrl = artworkUrl;
   const duration = positiveNumber(content.duration);
   if (duration) media.duration = isoDuration(duration);
+  if (uploadDate) media.uploadDate = uploadDate;
 
   let entity = null;
   if (content.contentType === 'MOVIE') {
-    entity = { '@type': 'Movie', name: content.title, video: { '@id': videoId } };
+    entity = { '@type': 'Movie', name: content.title, url: canonical, video: { '@id': videoId } };
+    if (artworkUrl) entity.image = artworkUrl;
     if (typeof content.description === 'string' && content.description.trim()) {
       entity.description = content.description.trim();
     }
@@ -50,8 +53,10 @@ function titleStructuredData(content, canonical, artworkUrl, parent = null) {
     entity = {
       '@type': 'TVEpisode',
       name,
+      url: canonical,
       video: { '@id': videoId },
     };
+    if (artworkUrl) entity.image = artworkUrl;
     if (typeof content.description === 'string' && content.description.trim()) {
       entity.description = content.description.trim();
     }
@@ -101,6 +106,14 @@ function seriesStructuredData(series, canonical, artworkUrl) {
       ? { partOfSeason: { '@type': 'TVSeason', seasonNumber: episode.seasonNumber } } : {}),
   }));
   if (episodes.length) data.episode = episodes;
+  const seasons = [...new Set(listedEpisodes(series.episodes).map((episode) => episode.seasonNumber))]
+    .filter((number) => Number.isInteger(number) && number > 0).sort((a, b) => a - b);
+  if (seasons.length) {
+    data.containsSeason = seasons.map((number) => ({
+      '@type': 'TVSeason', seasonNumber: number, name: `Season ${number}`,
+      numberOfEpisodes: listedEpisodes(series.episodes).filter((episode) => episode.seasonNumber === number).length,
+    }));
+  }
   return data;
 }
 
@@ -118,7 +131,9 @@ function podcastStructuredData(show, canonical, artworkUrl, description = show.d
   return data;
 }
 
+// data: one JSON-LD object, or a list of them (each becomes its own script).
 function structuredDataScript(data) {
+  if (Array.isArray(data)) return data.map(structuredDataScript).join('');
   if (!data) return '';
   const json = JSON.stringify(data).replace(/[<>&\u2028\u2029]/g, (character) =>
     `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);

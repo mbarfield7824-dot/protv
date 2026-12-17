@@ -11,9 +11,12 @@ const {
 } = require('./socialMetadata');
 const { seriesStructuredData, podcastStructuredData } = require('./structuredData');
 const { collectionBody, withBody, podcastPath } = require('./seoBody');
+const { publishedMs, isoDate } = require('./seoDates');
+const { breadcrumbData, breadcrumbNav } = require('./sitePages');
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const { signPlayback } = require('../mux');
+const { displayName } = require('./socialMetadata');
 const { metadataAllowed, titleDetails, seriesDetails, comingSoonCatalog, originalsCatalog } = require('./details');
 const { defaultSlugRegistry, publicPathsFor } = require('./slugs');
 const { defaultPromotionStore, withPromotions, rokuComingSoon, livePromotionTrailer } = require('./comingSoonPromotions');
@@ -261,6 +264,19 @@ function createCatalogRouter({
     return null;
   };
 
+  // The episodes before and after this one in its series, for crawlable links between episodes.
+  const episodeNeighbours = (videos, content, paths) => {
+    if (content.contentType !== 'EPISODE') return null;
+    const series = seriesDetails(videos).find((item) => item.episodes.some((episode) => episode.id === content.id));
+    if (!series) return null;
+    const index = series.episodes.findIndex((episode) => episode.id === content.id);
+    const link = (episode) => (episode ? {
+      name: displayName(episode) || episode.title,
+      url: `${ORIGIN}/title/${encodeURIComponent(paths.segment('title', episode.id))}`,
+    } : null);
+    return { previous: link(series.episodes[index - 1]), next: link(series.episodes[index + 1]) };
+  };
+
   const renderPage = (kind) => async (req, res) => {
     res.set({ 'Cache-Control': 'no-store', 'CDN-Cache-Control': 'no-store', 'Vercel-CDN-Cache-Control': 'no-store' });
     try {
@@ -295,16 +311,27 @@ function createCatalogRouter({
       const canonical = `${ORIGIN}/${route}/${encodeURIComponent(kind === 'podcast' ? id : paths.segment(kind, id))}`;
       const metadata = contentMetadata(content, kind, id);
       if (kind === 'title' && !player) {
-        return res.type('html').send(titleHtml(template, content, episodeParent(videos, content, paths)));
+        const record = videos.find((item) => item.id === id);
+        // A VideoObject upload date only once the video can actually be watched, and only from a real timestamp.
+        const uploadDate = content.watchAvailable === false ? null : isoDate(publishedMs(record));
+        return res.type('html').send(titleHtml(template, content, episodeParent(videos, content, paths), {
+          uploadDate, neighbours: episodeNeighbours(videos, content, paths),
+        }));
       }
       if (kind === 'title') return res.type('html').send(socialMetadata(template, metadata, canonical));
       const image = publicArtworkUrl(kind === 'series' ? content.artwork : content.artworkUrl) || '';
-      const html = kind === 'series'
-        ? withBody(socialMetadata(template, metadata, canonical, seriesStructuredData(content, canonical, metadata.image)),
-          collectionBody({ title: content.title, description: content.description, image, episodes: content.episodes }))
-        : withBody(socialMetadata(template, metadata, canonical, podcastStructuredData(content, canonical, metadata.image)),
-          collectionBody({ title: content.title, byline: text(content.host) ? `With ${text(content.host)}` : '',
-            description: content.description, image, episodes: content.episodes }));
+      const trail = [{ name: 'PROtv', url: `${ORIGIN}/` },
+        kind === 'series' ? { name: 'Series', url: `${ORIGIN}/series` } : { name: 'Podcasts', url: `${ORIGIN}/podcasts` },
+        { name: content.title, url: canonical }];
+      const breadcrumb = { '@context': 'https://schema.org', ...breadcrumbData(trail) };
+      const entity = kind === 'series' ? seriesStructuredData(content, canonical, metadata.image)
+        : podcastStructuredData(content, canonical, metadata.image);
+      const html = withBody(socialMetadata(template, metadata, canonical, entity ? [entity, breadcrumb] : [breadcrumb]),
+        kind === 'series'
+          ? collectionBody({ title: content.title, description: content.description, image, episodes: content.episodes,
+            breadcrumb: breadcrumbNav(trail) })
+          : collectionBody({ title: content.title, byline: text(content.host) ? `With ${text(content.host)}` : '',
+            description: content.description, image, episodes: content.episodes, breadcrumb: breadcrumbNav(trail) }));
       return res.type('html').send(html);
     } catch (error) {
       console.error('Failed to render public title metadata:', error);

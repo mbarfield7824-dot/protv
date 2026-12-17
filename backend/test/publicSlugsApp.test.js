@@ -67,7 +67,9 @@ test('public addresses through the real app: redirects, canonical pages, player,
   for (const hidden of ['/title/hidden', '/title/hidden-draft']) assert.equal((await get(hidden)).status, 404, hidden);
 
   const sitemap = await (await get('/sitemap.xml')).text();
-  assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)/g)].map((match) => match[1]), [
+  // Content addresses (the website's own public pages are covered in sitemap.test.js and seoAudit.test.js).
+  assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)/g)].map((match) => match[1])
+    .filter((url) => url === 'https://watchprotv.com/' || /\/(title|series|podcasts)\//.test(url)), [
     'https://watchprotv.com/', 'https://watchprotv.com/title/its-a-double-date-a-classic',
     'https://watchprotv.com/title/one-step-beyond-the-storm', 'https://watchprotv.com/series/one-step-beyond']);
   const roku = await (await get('/api/v1/catalog?view=all', { 'User-Agent': 'Roku/DVP-14.0' })).text();

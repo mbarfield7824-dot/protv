@@ -102,7 +102,7 @@ export default function SeriesDetail() {
         {error && <p role="alert">{error}</p>}
         <Link className="series-back" to="/series"><span aria-hidden="true">←</span> All Series</Link>
         <section className={`series-detail-hero ${series.artwork ? '' : 'series-detail-hero--no-art'}`}>
-          {series.artwork && <img className="series-detail-hero__art" src={series.artwork} alt="" />}
+          {series.artwork && <img className="series-detail-hero__art" src={series.artwork} alt={`${series.title} poster`} />}
           <div className="series-detail-hero__shade" />
           <div className="series-detail-hero__copy">
             {series.protvOriginal && <p className="ptv-original-mark">PROtv Original</p>}

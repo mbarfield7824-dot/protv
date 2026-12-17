@@ -30,7 +30,13 @@ test('sitemap includes eligible titles and published podcast detail URLs', () =>
     title('unplayable', { muxPlaybackId: '' }),
     title('invalid-music', { contentType: 'MUSIC', musicFormat: 'invalid' }),
   ]);
-  const locations = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  const all = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  // The website's own public pages come first; collections are listed only when they have something to watch.
+  assert.deepEqual(all.filter((url) => !/\/(title|series|podcasts)\//.test(url)), [
+    'https://watchprotv.com/', ...['movies', 'podcasts', 'music', 'live', 'creators', 'about', 'contact', 'faq', 'terms',
+      'privacy', 'acceptable-use-policy', 'dmca-policy', 'sponsors'].map((route) => `https://watchprotv.com/${route}`),
+  ]);
+  const locations = all.filter((url) => url === 'https://watchprotv.com/' || /\/(title|series|podcasts)\//.test(url));
   assert.deepEqual(locations, [
     'https://watchprotv.com/',
     'https://watchprotv.com/title/a%26%3C%22&apos;%2F%20space',
@@ -41,9 +47,13 @@ test('sitemap includes eligible titles and published podcast detail URLs', () =>
   ]);
   assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
   assert.ok(xml.includes('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'));
+  // These records carry no dates, so no lastmod is claimed; priority and changefreq are never used.
   assert.equal(/<lastmod>|<priority>|<changefreq>/.test(xml), false);
-  assert.equal(/watchprotv\.com\/(admin|profile|player|search|report|music|podcast|api)\b/.test(xml), false);
-  assert.equal(catalogSitemap([]).match(/<url>/g).length, 1);
+  assert.equal(/watchprotv\.com\/(admin|profile|player|search|report|my-list|history|activate|api)\b/.test(xml), false);
+  // An empty catalog lists the homepage and the informational pages, never empty collections.
+  const empty = [...catalogSitemap([]).matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  assert.equal(empty.some((url) => /\/(movies|series|podcasts|music|cartoons|documentaries)$/.test(url)), false);
+  assert.ok(empty.includes('https://watchprotv.com/live'));
 });
 
 test('sitemap adds only public series and podcast details and excludes private or held content', () => {
@@ -61,13 +71,15 @@ test('sitemap adds only public series and podcast details and excludes private o
   const xml = catalogSitemap([
     seriesEpisode, privateMovie, signedMovie, heldMovie, futureMovie, hiddenShow, hiddenPodcastEpisode,
   ]);
-  const locations = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  const locations = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])
+    .filter((url) => url === 'https://watchprotv.com/' || /\/(title|series|podcasts)\//.test(url));
+  assert.ok(xml.includes('<loc>https://watchprotv.com/series</loc>'));
   assert.deepEqual(locations, [
     'https://watchprotv.com/',
     'https://watchprotv.com/title/tv-episode',
     `https://watchprotv.com/series/${Buffer.from('public series').toString('base64url')}`,
   ]);
-  assert.doesNotMatch(xml, /\/player\/|\/podcast\/|\/podcasts\/|private|signed|held|hidden/);
+  assert.doesNotMatch(xml, /\/player\/|\/podcast\/|\/podcasts|private|signed|held|hidden/);
 });
 
 async function serve(context, loadApproved) {
@@ -116,12 +128,10 @@ test('production robots and rewrites preserve public navigation and exclude inte
   assert.deepEqual(config.rewrites.find((rewrite) => rewrite.source === '/sitemap.xml'), {
     source: '/sitemap.xml', destination: '/api/index?path=v1/catalog/sitemap.xml',
   });
-  const fallback = new RegExp(`^${config.rewrites.at(-1).source}$`);
-  for (const route of ['/robots.txt', '/sitemap.xml', '/api/videos']) {
-    assert.equal(fallback.test(route), false);
-  }
-  for (const route of ['/', '/movies', '/title/movie', '/player/movie', '/admin']) {
-    assert.equal(fallback.test(route), true);
-  }
+  // No generic SPA fallback: an unknown address gets dist/404.html with HTTP 404 instead of the homepage shell.
+  assert.equal(config.rewrites.some((rewrite) => rewrite.destination === '/index.html' && rewrite.source !== '/creators/portal'), false);
+  // Public artwork and the catalog reads pages render from are open to crawlers; playback stays closed.
+  for (const rule of ['Allow: /api/posters/', 'Allow: /api/social/artwork/', 'Allow: /api/v1/catalog\n',
+    'Disallow: /api/v1/catalog/titles/*/playback', 'Allow: /api/videos$']) assert.ok(robots.includes(rule), rule);
   assert.equal(config.headers[0].headers[0].value, 'text/plain; charset=utf-8');
 });

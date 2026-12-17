@@ -12,7 +12,7 @@ function SeriesPresentation({ series }) {
     <Link className="series-feature" to={seriesPath(series)}>
       <div className={`series-feature__art ${series.artwork ? '' : 'series-feature__art--empty'}`}>
         {series.artwork
-          ? <img src={series.artwork} alt="" />
+          ? <img src={series.artwork} alt={`${series.title} poster`} />
           : <span aria-hidden="true">{series.title}</span>}
         <div className="series-feature__shade" />
         <p className="series-feature__eyebrow">{[series.protvOriginal && 'PROtv Original', series.comingSoon ? 'Coming Soon' : !series.protvOriginal && 'PROtv Series'].filter(Boolean).join(' · ')}</p>

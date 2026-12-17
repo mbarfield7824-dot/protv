@@ -186,7 +186,8 @@ test('initial data is inert, escaped, route matched and invalid JSON is logged',
     description: '<img src=x onerror=alert(1)> & \u2028' };
   const page = new JSDOM(titleHtml(template, unsafe), { runScripts: 'dangerously' });
   assert.equal(page.window.document.querySelector('h1').textContent, unsafe.title);
-  assert.equal(page.window.document.querySelectorAll('script').length, 2);
+  // Initial title data, the title's JSON-LD and its breadcrumb JSON-LD; nothing executable.
+  assert.equal(page.window.document.querySelectorAll('script').length, 3);
   assert.ok(page.window.document.querySelector('script#protv-initial-title[type="application/json"]'));
   const jsonLd = page.window.document.querySelector('script[type="application/ld+json"]');
   assert.ok(jsonLd);

@@ -67,7 +67,7 @@ export default function PodcastShow() {
         ) : (
           <>
             <header className="podcasts-show-hero">
-              {show.artworkUrl && <img src={show.artworkUrl} alt="" />}
+              {show.artworkUrl && <img src={show.artworkUrl} alt={`${show.title} artwork`} />}
               <div>
                 <p className="movies-page__eyebrow">PROtv Podcast</p>
                 <h1>{show.title}</h1>

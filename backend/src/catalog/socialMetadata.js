@@ -66,17 +66,46 @@ function previewContent(videos, kind, id) {
   return null;
 }
 
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+const positiveInteger = (value) => (Number.isInteger(value) && value > 0 ? value : null);
+
+// The name a person would search for. An episode carries its series ("Dread Head: Episode 2"), because many
+// episode titles ("Episode 2", "Concrete") mean nothing on their own in search results.
+function displayName(content) {
+  const title = text(content.title);
+  const series = text(content.seriesTitle);
+  if (content.contentType !== 'EPISODE' || !series) return title;
+  const episode = text(content.episodeTitle) || title;
+  const season = positiveInteger(content.seasonNumber);
+  const number = positiveInteger(content.episodeNumber);
+  const numbered = season && number ? `${series} Season ${season} Episode ${number}` : '';
+  if (!episode || episode.toLowerCase() === series.toLowerCase() || /^episode\s*\d+$/i.test(episode)) {
+    return numbered || (episode && episode.toLowerCase() !== series.toLowerCase() ? `${series}: ${episode}` : series);
+  }
+  return episode.toLowerCase().includes(series.toLowerCase()) ? episode : `${series}: ${episode}`;
+}
+
+const FREE_SUFFIX = 'Watch free on PROtv.';
+
 function contentMetadata(content, kind = 'title', id = content.id) {
-  const title = typeof content.title === 'string' && content.title.trim() ? content.title.trim() : 'PROtv';
-  const description = typeof content.description === 'string' && content.description.trim()
-    ? content.description.trim() : title === 'PROtv'
-      ? 'Discover approved films, series, podcasts and music on PROtv.' : `Watch ${title} on PROtv.`;
+  const name = displayName(content) || 'PROtv';
+  const upcoming = kind === 'title' && content.watchAvailable === false;
+  const supplied = text(content.description);
+  let description = supplied || (name === 'PROtv'
+    ? 'Discover approved films, series, podcasts and music on PROtv.'
+    : upcoming ? `${name} is coming soon to PROtv.` : `Watch ${name} free on PROtv, the home of independent entertainment.`);
+  // A short synopsis tells searchers little about where to watch; add where, never what.
+  if (supplied && !upcoming && supplied.length < 110 && !/protv/i.test(supplied)) {
+    description = `${supplied.replace(/\s*$/, '')}${/[.!?]$/.test(supplied) ? '' : '.'} ${FREE_SUFFIX}`;
+  }
   const version = crypto.createHash('sha256').update(JSON.stringify(artworkCandidates(content))).digest('hex').slice(0, 16);
   const type = kind === 'title'
     ? content.contentType === 'MOVIE' ? 'video.movie'
       : ['EPISODE', 'PODCAST_EPISODE'].includes(content.contentType) ? 'video.episode' : 'video.other'
     : kind === 'series' ? 'video.tv_show' : 'website';
-  return { title, description, type, image: `${ORIGIN}/api/social/artwork/${kind}/${encodeURIComponent(id)}?v=${version}` };
+  const pageTitle = name === 'PROtv' ? 'PROtv'
+    : `${name} | ${upcoming ? 'Coming Soon to PROtv' : 'Watch Free on PROtv'}`;
+  return { title: name, pageTitle, description, type, image: `${ORIGIN}/api/social/artwork/${kind}/${encodeURIComponent(id)}?v=${version}` };
 }
 
 // shareUrl: the address being shared (og:url) when it differs from the canonical page, as for short links.
@@ -85,9 +114,11 @@ function socialMetadata(template, metadata, canonical, structuredData = null, { 
     throw new Error('The built social HTML template is invalid.');
   }
   const title = `${metadata.title} | PROtv`;
+  // The search result title can say more than the social card title (for example "Watch Free on PROtv").
+  const documentTitle = metadata.pageTitle || title;
   const image = new URL(metadata.image, ORIGIN).href;
   const tags = [
-    `<title>${escapeHtml(title)}</title>`,
+    `<title>${escapeHtml(documentTitle)}</title>`,
     `<meta name="description" content="${escapeHtml(metadata.description)}">`,
     '<meta property="og:site_name" content="PROtv">',
     ...[['og:type', metadata.type || 'website'], ['og:title', title], ['og:description', metadata.description],
@@ -103,11 +134,14 @@ function socialMetadata(template, metadata, canonical, structuredData = null, { 
   const html = template
     .replace(/<meta\s+(?:property="og:[^"]*"|name="twitter:[^"]*"|name="description")[^>]*>\s*/g, '')
     .replace(/<link\s+rel="canonical"[^>]*>\s*/g, '')
+    // The homepage's Organization and WebSite data belongs to the homepage only.
+    .replace(/<script type="application\/ld\+json" id="protv-site-data">[^]*?<\/script>\s*/g, '')
     .replace(/<title>[^]*?<\/title>/, () => tags);
-  if (!structuredData) return html;
-  return html.replace('</head>', `${structuredDataScript(structuredData)}</head>`);
+  const scripts = structuredDataScript(structuredData);
+  if (!scripts) return html;
+  return html.replace('</head>', () => `${scripts}</head>`);
 }
 
 module.exports = {
-  ORIGIN, escapeHtml, previewEligible, publicArtworkUrl, artworkCandidates, previewContent, contentMetadata, socialMetadata,
+  ORIGIN, escapeHtml, displayName, previewEligible, publicArtworkUrl, artworkCandidates, previewContent, contentMetadata, socialMetadata,
 };

@@ -32,12 +32,13 @@ const episodeUrl = (episode) => `${ORIGIN}/title/${encodeURIComponent(episode.sl
 const listedEpisodes = (episodes) => (Array.isArray(episodes) ? episodes : [])
   .filter((episode) => typeof episode?.id === 'string' && episode.id && episodeName(episode));
 
-function collectionBody({ title, byline = '', lead = '', description = [], image = '', episodes = [] }) {
+function collectionBody({ title, byline = '', lead = '', description = [], image = '', episodes = [], breadcrumb = '' }) {
   const items = listedEpisodes(episodes);
   return '<div id="root"><main class="seo-summary">'
+    + breadcrumb
     + `<h1>${escapeHtml(title)}</h1>`
     + (byline ? `<p class="seo-summary__byline">${escapeHtml(byline)}</p>` : '')
-    + (image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(title)}">` : '')
+    + (image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(`${title} poster artwork`)}">` : '')
     + (lead ? `<p class="seo-summary__lead">${escapeHtml(lead)}</p>` : '')
     + paragraphs(description).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('')
     + (items.length ? '<section aria-labelledby="seo-episodes"><h2 id="seo-episodes">Episodes</h2><ol>'
