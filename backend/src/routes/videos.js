@@ -157,6 +157,18 @@ function publicVideo(video) {
   return sanitized;
 }
 
+// The anonymous public responses (GET /videos and GET /videos/:id) also leave out administration and pipeline
+// records: who created or approved a title, approval notes, upload and asset identifiers, pipeline errors and
+// remediation records (2026-12 SEO security audit). The website never displays them; Administrators read them
+// through the authenticated /videos/admin/all and status endpoints, which are unchanged.
+const ADMIN_ONLY_FIELDS = ['createdBy', 'approvedBy', 'approvalNotes', 'muxAssetId', 'muxUploadId', 'integrationError',
+  'rightsRemediation', 'creatorMasterSourceProjectId', 'distributedBy', 'protvOriginalUpdatedBy'];
+function anonymousVideo(video) {
+  const sanitized = publicVideo(video);
+  for (const field of ADMIN_ONLY_FIELDS) delete sanitized[field];
+  return sanitized;
+}
+
 // GET /videos - Get all APPROVED videos (public facing - only approved content)
 router.get('/', async (req, res) => {
   const externalQueryKeys = Object.keys(req.query).filter((key) => key !== 'path');
@@ -176,7 +188,7 @@ router.get('/', async (req, res) => {
     const originals = originalProjectIds(videos);
     res.json(videos.filter((video) => isViewerEligible(video, videos))
       .map((video) => video.contentType === PODCAST_EPISODE ? publicTitle(video)
-        : { ...publicVideo(video), ...(isProtvOriginal(video, originals) ? { protvOriginal: true } : {}) }));
+        : { ...anonymousVideo(video), ...(isProtvOriginal(video, originals) ? { protvOriginal: true } : {}) }));
   } catch (error) {
     res.set('Cache-Control', 'no-store');
     res.status(500).json({ error: error.message });
@@ -396,7 +408,7 @@ router.get('/:id', async (req, res) => {
       })].filter(Boolean)
       : [];
     if (!isViewerEligible(video, records)) return res.status(404).json({ error: 'Video not found' });
-    res.json(video.contentType === PODCAST_EPISODE ? publicTitle(video) : publicVideo(video));
+    res.json(video.contentType === PODCAST_EPISODE ? publicTitle(video) : anonymousVideo(video));
   } catch (error) {
     if (error instanceof VideoNotFoundError || error.message === 'Video not found') return res.status(404).json({ error: 'Video not found' });
     console.error('Failed to load video.');
