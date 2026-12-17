@@ -94,6 +94,8 @@ test('a series page with embedded data shows the series and its episodes even wh
   assert.equal(document.querySelector('h1').textContent, 'Fixture show');
   assert.match(text(), /Chapter 2/);
   assert.doesNotMatch(text(), /not found|no longer available|could not load|Loading series/i);
+  assert.equal(document.querySelector('[role="alert"]'), null, 'a failed background load shows no error banner');
+  assert.doesNotMatch(text(), /Failed to fetch|unavailable/i);
 });
 
 test('without embedded data a failed request says it could not load, never that the series is gone', async () => {

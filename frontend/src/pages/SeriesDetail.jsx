@@ -18,8 +18,9 @@ function episodeRuntime(episode) {
 export default function SeriesDetail() {
   const { seriesKey } = useParams();
   // The page carries this series' details, so it shows at once (also to search engines); the full list still loads.
-  const [seriesCatalog, setSeriesCatalog] = useState(() => initialData('seriesDetails')?.items || []);
-  const [loading, setLoading] = useState(() => !initialData('seriesDetails')?.items?.length);
+  const [embedded] = useState(() => initialData('seriesDetails')?.items || null);
+  const [seriesCatalog, setSeriesCatalog] = useState(() => embedded || []);
+  const [loading, setLoading] = useState(!embedded?.length);
   const [season, setSeason] = useState(null);
   const [trailerOpen, setTrailerOpen] = useState(false);
   const [error, setError] = useState('');
@@ -28,14 +29,15 @@ export default function SeriesDetail() {
     let active = true;
     api.getSeriesDetails()
       .then((items) => { if (active) setSeriesCatalog(items); })
-      .catch((error) => { if (active) setError(error.message); })
+      // With the page's own data already shown, a failed background load changes nothing on screen.
+      .catch((error) => { if (active && !embedded?.length) setError(error.message); })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [embedded]);
 
   // The address names the show by its readable slug or, in older links, by its key.
   const series = useMemo(
