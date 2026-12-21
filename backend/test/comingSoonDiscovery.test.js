@@ -74,7 +74,9 @@ test('the public endpoint serves Coming Soon titles and an empty list when there
   await new Promise(resolve => server.once('listening', resolve));
   const url = `http://127.0.0.1:${server.address().port}/coming-soon`;
   assert.equal((await (await fetch(url)).json()).items.length, 2);
-  assert.equal((await (await fetch(url, { headers: { 'X-PROtv-Platform': 'firetv' } })).json()).items.length, 0);
+  const firetv = await (await fetch(url, { headers: { 'X-PROtv-Platform': 'firetv' } })).json();
+  assert.equal(firetv.policy, 'firetv-coming-soon-v1');
+  assert.equal(firetv.items.length, 2);
   records = [];
   assert.deepEqual(await (await fetch(url)).json(), { items: [] });
 });

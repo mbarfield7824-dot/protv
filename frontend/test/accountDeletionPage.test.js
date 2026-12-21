@@ -187,9 +187,9 @@ test('the privacy page links to the deletion page and keeps the support email ro
   assert.ok(document.querySelector('a[href="mailto:support@watchprotv.com"]'));
   assert.match(document.body.textContent, /watch progress/);
   assert.match(document.body.textContent, /PROtv on your TV/);
-  assert.match(document.body.textContent, /Updated November 18, 2026./);
+  assert.match(document.body.textContent, /Effective December 21, 2026./);
   // The Advertising section states that no advertising network loads on the website.
   assert.ok(document.getElementById('advertising'));
-  assert.match(document.body.textContent, /does not currently show third-party advertising/);
+  assert.match(document.body.textContent, /does not show third-party advertising/);
   assert.doesNotMatch(document.body.textContent, /Adsterra|AdSense/);
 });
