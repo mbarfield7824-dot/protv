@@ -12,6 +12,7 @@ const PLATFORM_COUNTERS = {
   ios: { views: 'iosViews', playStarts: 'iosPlayStarts' },
   firetv: { views: 'firetvViews', playStarts: 'firetvPlayStarts' },
   samsung: { views: 'samsungViews', playStarts: 'samsungPlayStarts' },
+  appletv: { views: 'appletvViews', playStarts: 'appletvPlayStarts' },
 };
 // Watch time is credited from heartbeats of at most this many seconds, never more than real elapsed time.
 const HEARTBEAT_MAX_SECONDS = 60;

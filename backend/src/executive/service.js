@@ -26,6 +26,7 @@ const PLATFORM_COVERAGE = [
   { platform: 'android', label: 'Android', mux: false, onDemand: 'not yet (release pending)', live: false, spots: false },
   { platform: 'firetv', label: 'Fire TV', mux: false, onDemand: 'not yet (release pending)', live: false, spots: false },
   { platform: 'samsung', label: 'Samsung TV', mux: false, onDemand: 'not yet (app not published)', live: false, spots: false },
+  { platform: 'appletv', label: 'Apple TV', mux: false, onDemand: 'not yet (release pending)', live: false, spots: false },
 ];
 
 function sumSection(days, key) {

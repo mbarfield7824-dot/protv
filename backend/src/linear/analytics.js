@@ -20,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const ENTRY_ID = /^[A-Za-z0-9_-]{1,200}$/;
 // Optional player platform. Counters are also kept per platform (field__platform) so app and web viewing can be
 // told apart; events without one (older clients) count in the totals only.
-const PLATFORMS = new Set(['web', 'roku', 'android', 'ios', 'firetv', 'samsung']);
+const PLATFORMS = new Set(['web', 'roku', 'android', 'ios', 'firetv', 'samsung', 'appletv']);
 
 class LinearEventError extends Error {}
 
