@@ -304,6 +304,18 @@
   "rating": "TV-MA",
   "master": "untraced"
  },
+ "creator_ff07e381-327a-48d0-a7df-49306738d66b": {
+  "kind": "agreement",
+  "title": "Life Experience of Shaun Power Players",
+  "agreement": "e21e18d0",
+  "signed": "2026-12-22",
+  "ends": "2028-12-21",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
+ },
  "creator_dd7efaaf-d87b-44df-93ab-5561936b6a52": {
   "kind": "agreement",
   "title": "2212",
