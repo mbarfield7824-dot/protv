@@ -463,6 +463,21 @@ async function getTitleViewMetrics(titleIds) {
   }] : []));
 }
 
+// PROtv LIVE viewing per title. Null when it could not be read, so on-demand counts are still returned.
+async function getTitleLiveMetrics(titleIds) {
+  try {
+    const { liveCounts } = require('./playback/viewCounts');
+    const groups = [];
+    for (let start = 0; start < titleIds.length; start += 30) groups.push(titleIds.slice(start, start + 30));
+    const snapshots = await Promise.all(groups.map((ids) => db.collection('linearProgramMetrics')
+      .where('videoId', 'in', ids).select('videoId', 'kind', 'videoStarts', 'watchSeconds').get()));
+    return liveCounts(titleIds, snapshots.flatMap((snapshot) => snapshot.docs.map((doc) => doc.data())));
+  } catch (error) {
+    console.error('PROtv LIVE title metrics could not be read.', error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
 // The first date each app reported viewing. Null when it could not be read, so counts are still returned.
 let appReportingCache = null;
 async function getAppReportingSince() {
@@ -495,6 +510,7 @@ async function getCatalogViewMetrics() {
 module.exports = {
   getTitleViewMetrics,
   getAppReportingSince,
+  getTitleLiveMetrics,
   getCatalogViewMetrics,
   getCreatorEpisode,
   claimCreatorEpisode,

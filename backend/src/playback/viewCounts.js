@@ -19,4 +19,17 @@ function appReportingSince(days) {
   }));
 }
 
-module.exports = { APP_PLATFORMS, appCounts, appReportingSince };
+// PROtv LIVE plays and watched seconds per title, from the sharded linearProgramMetrics documents. A LIVE play is the
+// program starting on someone's screen, however briefly, so it is never added to on-demand views.
+function liveCounts(titleIds, shards) {
+  const totals = Object.fromEntries(titleIds.map((id) => [id, { plays: 0, watchSeconds: 0 }]));
+  for (const shard of shards) {
+    const total = Object.hasOwn(totals, shard.videoId) ? totals[shard.videoId] : null;
+    if (!total || (shard.kind || 'program') !== 'program') continue;
+    total.plays += count(shard.videoStarts);
+    total.watchSeconds += count(shard.watchSeconds);
+  }
+  return totals;
+}
+
+module.exports = { liveCounts, APP_PLATFORMS, appCounts, appReportingSince };

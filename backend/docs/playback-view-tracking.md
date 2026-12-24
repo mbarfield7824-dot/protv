@@ -51,7 +51,8 @@ bridge action. The portal decides which titles a signed-in creator may see from
 project ownership. Only per-title view and play-start totals cross the bridge,
 for the website and for each app separately (`apps`); no viewer-level data is
 sent. `appReportingSince` gives the first date each app reported a play, or null
-if it has not yet. Someone who watches on two platforms counts once on each.
+if it has not yet. `live` gives PROtv LIVE plays and watched seconds per title,
+kept apart from views because a LIVE play has no 30-second minimum. Someone who watches on two platforms counts once on each.
 
 Focused tests use isolated in-memory Firestore fixtures. They do not create
 production views.

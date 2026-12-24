@@ -658,9 +658,10 @@ test('view metrics need a signed request and return only counts for the requeste
   const service = new CreatorPublishingService({ dependencies: {
     getTitleViewMetrics: async (ids) => { requested.push(...ids); return [{ id: 'creator_a', websiteViews: 3, websitePlayStarts: 5 }]; },
     getAppReportingSince: async () => ({ firetv: '2026-12-22' }),
+    getTitleLiveMetrics: async () => ({ creator_a: { plays: 4, watchSeconds: 90 } }),
   } });
   process.env.PLAYBACK_REPORTING_STARTED_AT = '2026-11-02T00:00:00Z';
-  assert.deepEqual(await service.execute(payload), { reportingStartedAt: '2026-11-02T00:00:00.000Z', appReportingSince: { firetv: '2026-12-22' }, titles: [{ id: 'creator_a', websiteViews: 3, websitePlayStarts: 5 }] });
+  assert.deepEqual(await service.execute(payload), { reportingStartedAt: '2026-11-02T00:00:00.000Z', appReportingSince: { firetv: '2026-12-22' }, live: { creator_a: { plays: 4, watchSeconds: 90 } }, titles: [{ id: 'creator_a', websiteViews: 3, websitePlayStarts: 5 }] });
   delete process.env.PLAYBACK_REPORTING_STARTED_AT;
   assert.equal((await service.execute(payload)).reportingStartedAt, null);
   assert.deepEqual([...new Set(requested)], ['creator_a', 'creator_b']);

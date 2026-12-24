@@ -11,6 +11,7 @@ const {
   updateCreatorEpisode,
   getTitleViewMetrics,
   getAppReportingSince,
+  getTitleLiveMetrics,
   getCatalogViewMetrics,
   getAllVideosAdmin,
   transactCreatorSeries,
@@ -212,6 +213,7 @@ class CreatorPublishingService {
     dependencies = {
       getTitleViewMetrics,
       getAppReportingSince,
+      getTitleLiveMetrics,
       getCatalogViewMetrics,
       createCreatorVideo,
       getVideoByCreatorProjectId,
@@ -251,10 +253,11 @@ class CreatorPublishingService {
     const { action, project } = payload;
     if (action === 'premiere_readiness') return checkPremiereReadiness();
     if (action === 'view_metrics') {
-      const [titles, appReportingSince] = await Promise.all([
+      const [titles, appReportingSince, live] = await Promise.all([
         this.dependencies.getTitleViewMetrics(payload.titleIds), this.dependencies.getAppReportingSince(),
+        this.dependencies.getTitleLiveMetrics(payload.titleIds),
       ]);
-      return { reportingStartedAt: validReportingStart(), appReportingSince, titles };
+      return { reportingStartedAt: validReportingStart(), appReportingSince, live, titles };
     }
     if (action === 'catalog_view_metrics') {
       return { reportingStartedAt: validReportingStart(), titles: await this.dependencies.getCatalogViewMetrics() };
