@@ -450,6 +450,7 @@ async function getTitleViewMetrics(titleIds) {
   if (!titleIds.length) return [];
   if (!db) throw new Error('View metrics require Firestore.');
   const { appCounts } = require('./playback/viewCounts');
+  const { isViewerEligible } = require('./catalog/readModel');
   const [videos, metrics] = await Promise.all([
     db.getAll(...titleIds.map((id) => db.collection('videos').doc(id))),
     db.getAll(...titleIds.map((id) => db.collection('playbackTitleMetrics').doc(id))),
@@ -457,6 +458,8 @@ async function getTitleViewMetrics(titleIds) {
   const count = (doc, field) => (doc.exists && Number.isSafeInteger(doc.data()[field]) ? doc.data()[field] : 0);
   return videos.flatMap((video, index) => (video.exists ? [{
     id: video.id,
+    // Whether viewers can watch it now (released, approved, playable), as the catalog decides it.
+    onSite: isViewerEligible({ id: video.id, ...video.data() }),
     websiteViews: count(metrics[index], 'websiteViews'),
     websitePlayStarts: count(metrics[index], 'websitePlayStarts'),
     apps: appCounts(metrics[index].exists ? metrics[index].data() : {}),
