@@ -449,6 +449,7 @@ async function updateVideoApproval(videoId, approvalData) {
 async function getTitleViewMetrics(titleIds) {
   if (!titleIds.length) return [];
   if (!db) throw new Error('View metrics require Firestore.');
+  const { appCounts } = require('./playback/viewCounts');
   const [videos, metrics] = await Promise.all([
     db.getAll(...titleIds.map((id) => db.collection('videos').doc(id))),
     db.getAll(...titleIds.map((id) => db.collection('playbackTitleMetrics').doc(id))),
@@ -458,7 +459,23 @@ async function getTitleViewMetrics(titleIds) {
     id: video.id,
     websiteViews: count(metrics[index], 'websiteViews'),
     websitePlayStarts: count(metrics[index], 'websitePlayStarts'),
+    apps: appCounts(metrics[index].exists ? metrics[index].data() : {}),
   }] : []));
+}
+
+// The first date each app reported viewing. Null when it could not be read, so counts are still returned.
+let appReportingCache = null;
+async function getAppReportingSince() {
+  if (appReportingCache && Date.now() - appReportingCache.at < 10 * 60 * 1000) return appReportingCache.value;
+  try {
+    const snapshot = await db.collection('playbackDailyMetrics').get();
+    const { appReportingSince } = require('./playback/viewCounts');
+    appReportingCache = { at: Date.now(), value: appReportingSince(snapshot.docs.map((doc) => doc.data())) };
+    return appReportingCache.value;
+  } catch (error) {
+    console.error('App reporting dates could not be read.', error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 // Every title viewers can currently watch, for Administrators.
@@ -477,6 +494,7 @@ async function getCatalogViewMetrics() {
 
 module.exports = {
   getTitleViewMetrics,
+  getAppReportingSince,
   getCatalogViewMetrics,
   getCreatorEpisode,
   claimCreatorEpisode,

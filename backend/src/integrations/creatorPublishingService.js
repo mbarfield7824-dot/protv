@@ -10,6 +10,7 @@ const {
   claimCreatorEpisode,
   updateCreatorEpisode,
   getTitleViewMetrics,
+  getAppReportingSince,
   getCatalogViewMetrics,
   getAllVideosAdmin,
   transactCreatorSeries,
@@ -210,6 +211,7 @@ class CreatorPublishingService {
     publishingSecret = process.env.PROTV_PUBLISHING_SECRET || '',
     dependencies = {
       getTitleViewMetrics,
+      getAppReportingSince,
       getCatalogViewMetrics,
       createCreatorVideo,
       getVideoByCreatorProjectId,
@@ -249,7 +251,10 @@ class CreatorPublishingService {
     const { action, project } = payload;
     if (action === 'premiere_readiness') return checkPremiereReadiness();
     if (action === 'view_metrics') {
-      return { reportingStartedAt: validReportingStart(), titles: await this.dependencies.getTitleViewMetrics(payload.titleIds) };
+      const [titles, appReportingSince] = await Promise.all([
+        this.dependencies.getTitleViewMetrics(payload.titleIds), this.dependencies.getAppReportingSince(),
+      ]);
+      return { reportingStartedAt: validReportingStart(), appReportingSince, titles };
     }
     if (action === 'catalog_view_metrics') {
       return { reportingStartedAt: validReportingStart(), titles: await this.dependencies.getCatalogViewMetrics() };

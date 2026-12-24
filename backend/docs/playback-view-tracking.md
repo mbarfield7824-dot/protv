@@ -48,9 +48,10 @@ tracking.
 
 Creator Portal reporting reads these counts through the signed `view_metrics`
 bridge action. The portal decides which titles a signed-in creator may see from
-project ownership. Only per-title website view and play-start totals cross the
-bridge; no viewer-level data is sent. Only the website reports these events
-today; the Roku, Fire TV and mobile apps do not yet.
+project ownership. Only per-title view and play-start totals cross the bridge,
+for the website and for each app separately (`apps`); no viewer-level data is
+sent. `appReportingSince` gives the first date each app reported a play, or null
+if it has not yet. Someone who watches on two platforms counts once on each.
 
 Focused tests use isolated in-memory Firestore fixtures. They do not create
 production views.
