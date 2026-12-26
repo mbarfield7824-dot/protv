@@ -1035,5 +1035,17 @@
   "signer": "confirmed",
   "rating": null,
   "master": "verified"
+ },
+ "creator_episode_827fd41f-6580-4543-8d81-8bb029d61603": {
+  "kind": "agreement",
+  "title": "Trudy S1E1",
+  "agreement": "PCL2-S 2b1fa3ee (SignWell 192ca330, fully executed 2026-12-25; Season 1 episodes 1-12)",
+  "signed": "2026-12-25",
+  "ends": "2028-12-23",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
  }
 }
