@@ -10,5 +10,5 @@ test('AI Cinema has a homepage category tile and its own row', () => {
   assert.ok(matchesCategory({ category: 'Drama', genres: ['ai cinema'] }, aiCinema));
   assert.equal(matchesCategory({ category: 'Drama' }, aiCinema), false);
   const home = readFileSync(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8');
-  assert.match(home, /\{ id: 'ai-cinema', title: 'AI Cinema', matches: \['AI Cinema'\] \}/);
+  assert.match(home, /\{ id: 'ai-cinema', title: 'AI Cinema', matches: \['AI Cinema'\], includeShows: true \}/);
 });

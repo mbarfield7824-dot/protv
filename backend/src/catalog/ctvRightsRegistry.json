@@ -1047,5 +1047,17 @@
   "signer": "confirmed",
   "rating": null,
   "master": "verified"
+ },
+ "creator_episode_89aa9615-c722-46d8-b549-a15b84c60f30": {
+  "kind": "agreement",
+  "title": "Tremaine and Los S1E1",
+  "agreement": "PCL2-S 8973ab4a (SignWell f1103478, fully executed 2026-12-28; Season 1 episodes 1-12)",
+  "signed": "2026-12-28",
+  "ends": "2028-12-26",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
  }
 }

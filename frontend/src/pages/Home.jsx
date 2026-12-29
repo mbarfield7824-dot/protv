@@ -34,7 +34,7 @@ const FEATURED_PROTV_TITLE_IDS = [
 
 const RAILS_AFTER_SPOTLIGHT = [
   { id: 'black-cinema', title: 'Black Cinema', matches: ['Black Cinema'] },
-  { id: 'ai-cinema', title: 'AI Cinema', matches: ['AI Cinema'] },
+  { id: 'ai-cinema', title: 'AI Cinema', matches: ['AI Cinema'], includeShows: true },
   { id: 'independent', title: 'Independent Films', matches: ['Independent'] },
   { id: 'documentary', title: 'Documentaries', matches: ['Documentary'] },
   { id: 'music', title: 'Music & Hip-Hop', matches: ['Music', 'Hip-Hop'], viewAll: { to: '/music' } },
@@ -279,7 +279,12 @@ export default function Home() {
 
   // ---- Editorial rails --------------------------------------------------
   const editorialRails = RAILS_AFTER_SPOTLIGHT
-    .map((rail) => ({ ...rail, items: movieCatalog.filter((video) => matchesCategory(video, rail)).slice(0, 12) }))
+    .map((rail) => ({
+      ...rail,
+      // AI Cinema also carries creator shows, one card per show, ahead of its films.
+      items: [...(rail.includeShows ? creatorShows : []), ...movieCatalog]
+        .filter((video) => matchesCategory(video, rail)).slice(0, 12),
+    }))
     .filter((rail) => rail.items.length > 0);
   const renderedIds = new Set([
     'continue-watching', 'categories', 'new-on-protv', 'submit',
