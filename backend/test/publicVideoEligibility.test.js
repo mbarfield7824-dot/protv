@@ -211,11 +211,11 @@ test('legacy public video collection filters viewer-ineligible records and keeps
   assert.equal(publicResponse.status, 200);
   const publicItems = await publicResponse.json();
   assert.deepEqual(publicItems.map((video) => video.id), [
-    'eligible-music',
-    'eligible-movie',
     'eligible-episode',
+    'eligible-movie',
+    'eligible-music',
   ]);
-  const publicMusic = publicItems[0];
+  const publicMusic = publicItems.find((video) => video.id === 'eligible-music');
   assert.equal(Object.hasOwn(publicMusic, 'rightsHolder'), false);
   assert.equal(Object.hasOwn(publicMusic, 'rightsVerificationNotes'), false);
   assert.equal(publicMusic.musicFormat, 'music_video');

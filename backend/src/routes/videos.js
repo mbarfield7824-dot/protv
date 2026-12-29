@@ -39,6 +39,7 @@ const {
   validateCreatorActionRequest,
 } = require('../integrations/creatorPublishingService');
 const { isViewerEligible, publicTitle } = require('../catalog/readModel');
+const { inProminenceOrder } = require('../catalog/prominence');
 const { scheduledRelease } = require('../catalog/releases');
 const { documentaryGenres, validateMusicFormat } = require('../catalog/music');
 const { PODCAST_SHOW, PODCAST_EPISODE } = require('../catalog/podcasts');
@@ -186,7 +187,7 @@ router.get('/', async (req, res) => {
       'Vercel-CDN-Cache-Control': 'no-store',
     });
     const originals = originalProjectIds(videos);
-    res.json(videos.filter((video) => isViewerEligible(video, videos))
+    res.json(inProminenceOrder(videos.filter((video) => isViewerEligible(video, videos)))
       .map((video) => video.contentType === PODCAST_EPISODE ? publicTitle(video)
         : { ...anonymousVideo(video), ...(isProtvOriginal(video, originals) ? { protvOriginal: true } : {}) }));
   } catch (error) {

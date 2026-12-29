@@ -21,6 +21,7 @@ import { BROWSE_CATEGORIES, EXTRA_BROWSE_CATEGORIES, matchesCategory } from '../
 import { BRAND_ART, STILL_TIMES } from '../data/brandArt';
 import { useAuth } from '../hooks/useAuth';
 import { isTvEpisode } from '../utils/shows';
+import { creatorShowCards, isCreatorTitle } from '../utils/creatorTitles';
 import { muxStillUrl } from '../utils/artwork';
 import '../styles/Creators.css';
 
@@ -65,6 +66,7 @@ function normalizeApiVideo(raw) {
     protvOriginal: raw.protvOriginal === true,
     ageRating: raw.maturityRating || raw.ageRating || '',
     muxPlaybackId: raw.muxPlaybackId,
+    seriesTitle: raw.seriesTitle || '',
     seasonNumber: raw.seasonNumber,
     episodeNumber: raw.episodeNumber,
     views: raw.views || 0,
@@ -72,16 +74,6 @@ function normalizeApiVideo(raw) {
     createdAt: raw.createdAt,
     submittedAt: raw.submittedAt,
   };
-}
-
-function catalogTimestamp(video) {
-  const value = video.approvedAt || video.createdAt || video.submittedAt;
-  if (typeof value === 'string') return Date.parse(value) || 0;
-  if (typeof value === 'number') return value;
-  if (value && typeof value._seconds === 'number') {
-    return (value._seconds * 1000) + Math.floor((value._nanoseconds || 0) / 1_000_000);
-  }
-  return 0;
 }
 
 function still(video, width, height, time) {
@@ -140,11 +132,8 @@ export default function Home() {
         const readyVideos = data.filter(
           (video) => video.status === 'ready' && Boolean(video.muxPlaybackId)
         );
-        setApiVideos(
-          readyVideos
-            .sort((left, right) => catalogTimestamp(right) - catalogTimestamp(left))
-            .map(normalizeApiVideo)
-        );
+        // The server's order is kept: signed creators' newest titles first, older films last.
+        setApiVideos(readyVideos.map(normalizeApiVideo));
       }
     } catch (error) {
       console.error('Failed to load live videos:', error);
@@ -269,9 +258,16 @@ export default function Home() {
 
   // ---- New on PROtv / Spotlight -----------------------------------------
   const newOnProtv = isLive
-    ? [...movieCatalog].sort((left, right) => catalogTimestamp(right) - catalogTimestamp(left)).slice(0, 12)
+    ? movieCatalog.slice(0, 12)
     : [];
-  const spotlightSource = byId(BRAND_ART.spotlight.catalogId)
+  // Creators under agreement: one card per show, then every film that is not already in New on PROtv.
+  const creatorShows = isLive ? creatorShowCards(catalog) : [];
+  const moreCreatorFilms = isLive
+    ? movieCatalog.filter((video) => isCreatorTitle(video) && !newOnProtv.includes(video))
+    : [];
+  // The newest creator film outside the hero, then the curated title.
+  const spotlightSource = movieCatalog.find((video) => isCreatorTitle(video) && !FEATURED_PROTV_TITLE_IDS.includes(video.id))
+    || byId(BRAND_ART.spotlight.catalogId)
     || movieCatalog.find((video) => !FEATURED_PROTV_TITLE_IDS.includes(video.id))
     || movieCatalog[0];
   const spotlight = spotlightSource
@@ -288,6 +284,8 @@ export default function Home() {
   const renderedIds = new Set([
     'continue-watching', 'categories', 'new-on-protv', 'submit',
     ...(comingSoon.length ? ['coming-soon'] : []),
+    ...(creatorShows.length ? ['creator-series'] : []),
+    ...(moreCreatorFilms.length ? ['creator-films'] : []),
     ...editorialRails.map((rail) => rail.id),
   ]);
 
@@ -366,11 +364,13 @@ export default function Home() {
           )}
 
           {newOnProtv.length > 0 && renderRail({ id: 'new-on-protv', title: 'New on PROtv', items: newOnProtv, viewAll: { to: '/#movies' } })}
+          {creatorShows.length > 0 && renderRail({ id: 'creator-series', title: 'Creator Series', items: creatorShows, viewAll: { to: '/shows' } })}
           {comingSoon.length > 0 && (
             <StreamingRail id="coming-soon" title="Coming Soon">
               {comingSoon.map((item) => <ComingSoonCard key={item.id} item={item} />)}
             </StreamingRail>
           )}
+          {moreCreatorFilms.length > 0 && renderRail({ id: 'creator-films', title: 'More from PROtv Creators', items: moreCreatorFilms })}
         </div>
 
         <SpotlightFeature video={spotlight} />

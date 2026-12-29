@@ -9,7 +9,7 @@ export default function StreamingCard({ video, onInfo, showRemove = false }) {
   const { isFavorite, toggleFavorite } = useAuth();
   const saved = isFavorite(video.id);
   const watch = () => navigate(`/player/${video.id}`);
-  const details = () => navigate(titlePath(video));
+  const details = () => navigate(video.detailsPath || titlePath(video));
   const meta = [video.genreLabel || video.category, video.year].filter(Boolean).join(' • ');
 
   const stop = (handler) => (event) => {

@@ -1,6 +1,7 @@
 const { isMusicFormat } = require('./music');
 const { releaseAllowed } = require('./releases');
 const { rightsHeld } = require('./rightsHolds');
+const { inProminenceOrder, withReleaseDate } = require('./prominence');
 const {
   PODCAST_SHOW,
   PODCAST_EPISODE,
@@ -108,7 +109,10 @@ function browse(videos, { view: requestedView, q = '' } = {}) {
   const candidates = view === 'documentaries'
     ? videos.filter(matchesDocumentary)
     : view === 'music' ? videos.filter(matchesMusic) : withoutUnapprovedDeviceContent(videos, requestedView);
-  return playableCatalog(candidates, videos).filter((video) => {
+  // Creators' titles lead and older films close every list the website and apps build from this response.
+  const playable = new Map(playableCatalog(candidates, videos).map((item) => [item.id, item]));
+  return inProminenceOrder(candidates.filter((video) => playable.has(video.id)))
+    .map((video) => withReleaseDate(playable.get(video.id), video)).filter((video) => {
     if (view === 'movies' && String(video.contentType || '').toUpperCase() !== 'MOVIE') return false;
     const text = [
       video.title, video.category, video.subgenre, ...video.genres,
