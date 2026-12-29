@@ -1107,5 +1107,29 @@
   "signer": "confirmed",
   "rating": null,
   "master": "verified"
+ },
+ "YEWAP0tKoqOGqvbhVa9i": {
+  "kind": "agreement",
+  "title": "GREENSBORO S1E5",
+  "agreement": "PROtv-owned original series (PROtv Productions); no outside licensor. Owner directed release on all PROtv apps 2026-12-28 and 2026-12-29",
+  "signed": "2026-12-28",
+  "ends": null,
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
+ },
+ "dLTOu6VDBV3nKbN4Gezm": {
+  "kind": "agreement",
+  "title": "GREENSBORO S1E6",
+  "agreement": "PROtv-owned original series (PROtv Productions); no outside licensor. Owner directed release on all PROtv apps 2026-12-28 and 2026-12-29",
+  "signed": "2026-12-28",
+  "ends": null,
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
  }
 }
