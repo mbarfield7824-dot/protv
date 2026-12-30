@@ -19,6 +19,13 @@ test('creators under agreement lead, newest first; older films close the list, o
   assert.deepEqual(inProminenceOrder([...records].reverse()).map((item) => item.id), expected);
 });
 
+test('GREENSBORO, a PROtv Original, leads even newer creator titles and is dated, newest episode first', () => {
+  const gso = (id, releaseAt) => ({ ...base, id, contentType: 'EPISODE', seriesTitle: 'GREENSBORO', seasonNumber: 1, episodeNumber: 1, releaseAt });
+  const items = browse([...records, gso('g1', '2026-12-01T01:00:00Z'), gso('g2', '2026-12-08T01:00:00Z')], { view: 'all' });
+  assert.deepEqual(items.map((item) => item.id), ['g2', 'g1', ...expected]);
+  assert.equal(items[0].publishedAt, '2026-12-08T01:00:00.000Z');
+});
+
 test('the shared app feed uses that order, loses no title and dates only creator titles', () => {
   const items = browse(records, { view: 'all' });
   assert.deepEqual(items.map((item) => item.id), expected);

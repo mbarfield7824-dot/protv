@@ -64,6 +64,8 @@ function evaluate(video, platformId, { now = new Date(), territory = null, stand
   // Maturity: the title's rating must fit the store classification the app is published under.
   const age = entry.rating ? RATING_AGE[entry.rating] : undefined;
   if (entry.rating && age === undefined) deny.push('rating-unrecognized');
+  // An app whose store rating is not recorded denies every rated title, unless the owner cleared this title for it by name.
+  else if (age !== undefined && platform.maxAge === null && (entry.ratingClearedFor || []).includes(platform.id)) review.push('store-rating-unconfirmed');
   else if (age !== undefined && (platform.maxAge === null || age > platform.maxAge)) deny.push('rating-exceeds-platform');
   else if (age === undefined && platform.maxAge !== 18) review.push('rating-unconfirmed');
   // An owner rating review is pending: the title stays off apps published under a store rating below 18+.

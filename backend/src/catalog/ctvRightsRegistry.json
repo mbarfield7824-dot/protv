@@ -1069,7 +1069,8 @@
   "territory": "WORLDWIDE",
   "services": "all-protv-apps",
   "signer": "confirmed",
-  "rating": null,
+  "rating": "TV-14",
+  "ratingClearedFor": ["firetv"],
   "master": "verified"
  },
  "K3EXau3FhzrqigxnwdcH": {
@@ -1081,7 +1082,8 @@
   "territory": "WORLDWIDE",
   "services": "all-protv-apps",
   "signer": "confirmed",
-  "rating": null,
+  "rating": "TV-14",
+  "ratingClearedFor": ["firetv"],
   "master": "verified"
  },
  "M1vYXtTBPEZn1ou1EOFZ": {
@@ -1093,7 +1095,8 @@
   "territory": "WORLDWIDE",
   "services": "all-protv-apps",
   "signer": "confirmed",
-  "rating": null,
+  "rating": "TV-14",
+  "ratingClearedFor": ["firetv"],
   "master": "verified"
  },
  "anPTOAoIK6xP3sicwQtH": {
@@ -1105,7 +1108,8 @@
   "territory": "WORLDWIDE",
   "services": "all-protv-apps",
   "signer": "confirmed",
-  "rating": null,
+  "rating": "TV-14",
+  "ratingClearedFor": ["firetv"],
   "master": "verified"
  },
  "YEWAP0tKoqOGqvbhVa9i": {
@@ -1117,7 +1121,8 @@
   "territory": "WORLDWIDE",
   "services": "all-protv-apps",
   "signer": "confirmed",
-  "rating": null,
+  "rating": "TV-14",
+  "ratingClearedFor": ["firetv"],
   "master": "verified"
  },
  "dLTOu6VDBV3nKbN4Gezm": {
@@ -1129,7 +1134,8 @@
   "territory": "WORLDWIDE",
   "services": "all-protv-apps",
   "signer": "confirmed",
-  "rating": null,
+  "rating": "TV-14",
+  "ratingClearedFor": ["firetv"],
   "master": "verified"
  }
 }
