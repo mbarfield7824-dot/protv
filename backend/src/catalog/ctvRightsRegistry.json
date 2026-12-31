@@ -1137,5 +1137,17 @@
   "rating": "TV-14",
   "ratingClearedFor": ["firetv"],
   "master": "verified"
+ },
+ "creator_episode_2c92a4a7-b48e-4d9f-ba4f-e4a69529f847": {
+  "kind": "agreement",
+  "title": "Inside The Den S1E1",
+  "agreement": "PCL2-S 2c3c4642 (SignWell 26843d43, fully executed 2026-12-30; Seasons 1-10, episodes 1-30 each)",
+  "signed": "2026-12-30",
+  "ends": "2028-12-28",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
  }
 }
