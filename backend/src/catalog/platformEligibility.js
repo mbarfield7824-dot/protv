@@ -128,7 +128,42 @@ function appleEligible(videos, platform, now, territory) {
   });
 }
 
+// Music on the apps follows one rule everywhere: the shared policy must find a signed agreement on record that covers
+// every PROtv app. Nothing else (a website listing, rokuCleared, the launch list) puts a music title on an app.
+const MUSIC_APP_HOLD_TITLE_IDS = new Map([
+  ['creator_10467562-4227-417b-8066-1428ac98b48e', 'Alaska to New York: agreement territory not settled (owner, 2026-12-31); website only'],
+]);
+const MUSIC_APPS = new Set(['roku', 'samsung', 'firetv', 'android', ...APPLE_PLATFORMS]);
+
+function musicForApp(video, platform, now = new Date(), territory = null) {
+  if (!MUSIC_APPS.has(platform) || MUSIC_APP_HOLD_TITLE_IDS.has(video.id)) return [];
+  const { evaluate, ctvView } = require('./ctvPolicy');
+  const decision = evaluate(video, platform, { now, territory });
+  return decision.eligible ? [ctvView(video, decision)] : [];
+}
+
+const withAppMusic = (videos, platform, now, territory) => videos
+  .flatMap((video) => (video.contentType === 'MUSIC' ? musicForApp(video, platform, now, territory) : [video]));
+
+// Roku, Apple TV and Samsung builds discard every type except MOVIE and EPISODE. Until they have a Music row they
+// receive a music video as a movie in the Music category, after the films so it never takes a film's place in a banner.
+const MOVIE_ONLY_APPS = new Set(['roku', 'appletv', 'samsung']);
+function appTitle(item, platform) {
+  return item?.contentType === 'MUSIC' && MOVIE_ONLY_APPS.has(platform) ? { ...item, contentType: 'MOVIE', category: 'Music' } : item;
+}
+function appCatalog(items, platform) {
+  if (!MOVIE_ONLY_APPS.has(platform)) return items;
+  const isMusic = (item) => item.contentType === 'MUSIC';
+  return [...items.filter((item) => !isMusic(item)), ...items.filter(isMusic).map((item) => appTitle(item, platform))];
+}
+
 function eligibleForPlatform(videos, platform, now = new Date(), territory = null) {
+  if (!MUSIC_APPS.has(platform)) return videos;
+  return withAppMusic(videos, platform, now, territory)
+    .flatMap((video) => (video.contentType === 'MUSIC' ? [video] : filmsForPlatform([video], platform, now, territory)));
+}
+
+function filmsForPlatform(videos, platform, now, territory) {
   if (platform === 'roku') return videos.filter(rokuEligible);
   if (APPLE_PLATFORMS.has(platform)) return appleEligible(videos, platform, now, territory);
   if (platform === 'samsung') {
@@ -147,6 +182,9 @@ function platformPolicy(platform) {
 
 module.exports = {
   APPLE_PLATFORMS,
+  appCatalog,
+  appTitle,
+  withAppMusic,
   FIRETV_LAUNCH_TITLE_IDS,
   SAMSUNG_POLICY,
   samsungView,

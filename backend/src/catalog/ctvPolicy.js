@@ -20,6 +20,8 @@ const PLATFORMS = Object.freeze({
   // Apple apps (iPhone/iPad and Apple TV): App Store availability United States only, age rating 18+.
   ios: { id: 'ios', storeTerritories: ['US'], maxAge: 18, signedPlayback: true, hold: 'appleHold' },
   appletv: { id: 'appletv', storeTerritories: ['US'], maxAge: 18, signedPlayback: true, hold: 'appleHold' },
+  // Android uses the policy for Music only. Its build cannot be relied on to play signed streams, so U.S.-only music is denied.
+  android: { id: 'android', storeTerritories: ['US'], maxAge: null, signedPlayback: false, hold: 'androidHold' },
   // Profile to fill in before Fire TV uses the policy (its store rating is not chosen yet).
   firetv: { id: 'firetv', storeTerritories: ['US'], maxAge: null, signedPlayback: true, hold: 'firetvHold' },
 });

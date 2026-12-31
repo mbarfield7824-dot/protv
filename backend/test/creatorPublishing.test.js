@@ -612,6 +612,10 @@ test.describe('Music Video publishing', () => {
     assert.equal(reserved.language, 'English');
     assert.equal(reserved.maturityRating, 'TV-14');
     assert.match(reserved.rightsVerificationNotes, /music rights/);
+    assert.equal(reserved.ctvRights, undefined, 'no app rights without a fully executed PCL2-F grant');
+    const grant = { templateCode: 'PCL2-F', territory: 'WORLDWIDE', signed: '2026-12-03', ends: '2028-12-02', reference: '18d809ef-29b3-4862-ad38-52c90125051e' };
+    await service.execute({ requestId: `${project.id}:music_publishing`, action: 'music_publishing', project: { ...project, contract: { ...project.contract, connectedTv: grant } } });
+    assert.deepEqual(reserved.ctvRights, grant, 'a signed Music Video carries its app rights');
     assert.equal(reserved.approvalStatus, 'draft');
     assert.ok(updates.some((update) => update.status === 'processing' && update.approvalStatus === 'approved'));
 

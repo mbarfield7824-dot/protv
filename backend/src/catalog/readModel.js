@@ -93,12 +93,6 @@ function matchesMusic(video) {
   );
 }
 
-// Roku, Fire TV and mobile builds request view=all explicitly, and none has been approved or
-// tested for Music. The website omits the parameter and reads Music through view=music.
-function withoutUnapprovedDeviceContent(videos, requestedView) {
-  return requestedView === 'all' ? videos.filter((video) => video.contentType !== 'MUSIC') : videos;
-}
-
 function browse(videos, { view: requestedView, q = '' } = {}) {
   const view = requestedView === undefined ? 'all' : requestedView;
   if (!VIEWS.has(view)) throw new RangeError('view must be all, movies, documentaries, or music.');
@@ -108,7 +102,7 @@ function browse(videos, { view: requestedView, q = '' } = {}) {
   const terms = q.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const candidates = view === 'documentaries'
     ? videos.filter(matchesDocumentary)
-    : view === 'music' ? videos.filter(matchesMusic) : withoutUnapprovedDeviceContent(videos, requestedView);
+    : view === 'music' ? videos.filter(matchesMusic) : videos;
   // Creators' titles lead and older films close every list the website and apps build from this response.
   const playable = new Map(playableCatalog(candidates, videos).map((item) => [item.id, item]));
   return inProminenceOrder(candidates.filter((video) => playable.has(video.id)))

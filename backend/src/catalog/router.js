@@ -2,7 +2,9 @@ const express = require('express');
 const { db, getApprovedVideos, getAllVideosAdmin } = require('../firebase');
 const { browse, playableCatalog, podcastCatalog, seriesCatalog } = require('./readModel');
 const { catalogSitemap } = require('./sitemap');
-const { eligibleForPlatform, platformFromRequest, platformPolicy } = require('./platformEligibility');
+const {
+  appCatalog, appTitle, eligibleForPlatform, platformFromRequest, platformPolicy, withAppMusic,
+} = require('./platformEligibility');
 const { requestTerritory } = require('./territory');
 const { androidAppRequest, deviceAppHeld } = require('./rightsHolds');
 const { loadTitleTemplate, titleHtml } = require('./titleHtml');
@@ -63,7 +65,8 @@ function createCatalogRouter({
     if (!req) return videos;
     const eligible = eligibleForPlatform(videos, platformFromRequest(req), new Date(), requestTerritory(req));
     // Device-app holds also cover the Android app, which otherwise keeps the website catalog.
-    return androidAppRequest(req) ? eligible.filter((video) => !deviceAppHeld(video)) : eligible;
+    if (!androidAppRequest(req)) return eligible;
+    return withAppMusic(eligible.filter((video) => !deviceAppHeld(video)), 'android', new Date(), requestTerritory(req));
   };
 
   // Responses differ by platform, so caches must key on the headers that pick it.
@@ -160,9 +163,14 @@ function createCatalogRouter({
 
   router.get('/', async (req, res) => {
     try {
-      const videos = await load(req);
+      const platform = platformFromRequest(req);
+      const loaded = await load(req);
+      // Only apps ask for view=all. One that does not say which it is (Android, an early Fire TV build) gets Android's
+      // Music rule; the website omits the parameter and reads Music through view=music.
+      const videos = platform === 'default' && req.query.view === 'all'
+        ? withAppMusic(loaded, 'android', new Date(), requestTerritory(req)) : loaded;
       const items = browse(websiteRequest(req) ? (await withPaths(videos)).records : videos, req.query);
-      res.json(withPolicy(req, { items }));
+      res.json(withPolicy(req, { items: appCatalog(items, platform) }));
     } catch (error) {
       if (!(error instanceof RangeError)) console.error('Failed to load viewer catalog:', error);
       res.status(error instanceof RangeError ? 400 : 500).json({
@@ -355,7 +363,7 @@ function createCatalogRouter({
     try {
       const title = await loadTitle(req, req.params.id);
       if (!title) return res.status(404).json({ error: 'Title not found.' });
-      return res.json(title);
+      return res.json(appTitle(title, platformFromRequest(req)));
     } catch (error) {
       console.error('Failed to load viewer title:', error);
       return res.status(500).json({ error: 'The catalog is temporarily unavailable.' });

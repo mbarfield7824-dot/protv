@@ -84,7 +84,7 @@ test('the Fire TV launch list holds no restricted or rights-hold title', () => {
   for (const id of [...restricted, ...held]) assert.ok(!FIRETV_LAUNCH_TITLE_IDS.has(id), id);
 });
 
-test('Music stays off device catalogs while the website keeps it', async (context) => {
+test('Music without a signed agreement on record stays off device catalogs while the website keeps it', async (context) => {
   const music = title('creator_music', { contentType: 'MUSIC', musicFormat: 'music_video', category: 'Music' });
   const app = express();
   app.use('/v1/catalog', createCatalogRouter({ loadApproved: async () => [...records, music] }));

@@ -1,5 +1,5 @@
 // Connected-TV and marketing rights recorded automatically from a fully executed PROtv Creator License v2 film
-// agreement (PCL2-F), so a newly signed film reaches every PROtv app at its release without a code change.
+// agreement (PCL2-F), so a newly signed film or Music Video reaches every PROtv app at its release without a code change.
 //
 // The Creator Portal sends the grant with publishing only when the agreement is fully executed (both signatures),
 // worldwide with no excluded territory, and for a stated term (Creator Agent server/distributionRights.ts). The
@@ -22,9 +22,17 @@ function sanitizeGrant(input) {
   return { templateCode, territory, signed, ends, reference };
 }
 
-// The rights entry for a Creator Portal film carrying a valid grant, in the registry's shape.
+// A Music Video always states its rating at publishing, so an app published under a store rating (Samsung, 16+) applies
+// it. Fire TV and Android have no store rating on record and take signed creator titles at any rating, as they do films.
+const RATINGS = new Set(['G', 'TV-Y', 'TV-Y7', 'TV-G', 'PG', 'TV-PG', 'PG-13', 'TV-14', 'R', 'TV-MA', 'NC-17']);
+function musicRating(video) {
+  const rating = String(video.maturityRating || '').trim().toUpperCase();
+  return RATINGS.has(rating) ? { rating, ratingClearedFor: ['firetv', 'android'] } : { rating: null };
+}
+
+// The rights entry for a Creator Portal film or Music Video carrying a valid grant, in the registry's shape.
 function grantEntry(video) {
-  if (!video || video.contentType !== 'MOVIE' || !video.creatorProjectId || video.createdBy !== 'creator-agent') return null;
+  if (!video || !['MOVIE', 'MUSIC'].includes(video.contentType) || !video.creatorProjectId || video.createdBy !== 'creator-agent') return null;
   const grant = sanitizeGrant(video.ctvRights);
   if (!grant) return null;
   return {
@@ -37,7 +45,7 @@ function grantEntry(video) {
     territory: grant.territory,
     services: 'all-protv-apps',
     signer: 'confirmed',
-    rating: null,
+    ...(video.contentType === 'MUSIC' ? musicRating(video) : { rating: null }),
     // The catalog title plays the exact media the Creator Portal verified and the agreement covers.
     master: 'verified',
   };
@@ -50,7 +58,9 @@ function rightsEntryFor(video, rights) {
 }
 
 // The marketing grant for a title with an automatic rights entry (registry titles keep their own recorded clause).
+// A Music Video's footage in PROtv commercials stays a separate, manual rights decision.
 function marketingGrantFor(video) {
+  if (video?.contentType === 'MUSIC') return null;
   const entry = grantEntry(video);
   if (!entry) return null;
   return { scope: 'title-and-protv', clause: `${video.title || video.id} PCL2-F ${String(video.creatorProjectId).slice(0, 8)} ${PCL2F_MARKETING}` };
