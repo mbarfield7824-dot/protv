@@ -17,8 +17,11 @@ function coveredRevision({ project, submission, episode, coverage }) {
   if (project.contract.seriesSubmissionId === submission.id) return true;
   if (!coverage || coverage.kind !== 'season_blanket') return false;
   if (!UUID.test(String(coverage.signedSubmissionId || '')) || coverage.signedSubmissionId !== project.contract.seriesSubmissionId) return false;
+  // throughSeason is stated only by a multi-season agreement; without it exactly one season is covered.
+  const lastSeason = coverage.throughSeason === undefined ? coverage.season : coverage.throughSeason;
   if (!Number.isInteger(coverage.season) || !Number.isInteger(coverage.authorizedEpisodes) || coverage.authorizedEpisodes < 1
-    || episode.seasonNumber !== coverage.season || episode.number < 1 || episode.number > coverage.authorizedEpisodes) return false;
+    || !Number.isInteger(lastSeason) || lastSeason < coverage.season || lastSeason - coverage.season >= 10
+    || !Number.isInteger(episode.seasonNumber) || episode.seasonNumber < coverage.season || episode.seasonNumber > lastSeason || episode.number < 1 || episode.number > coverage.authorizedEpisodes) return false;
   if (coverage.signedEpisode === true) return true;
   const delivery = coverage.delivery;
   return Boolean(delivery && delivery.status === 'approved' && UUID.test(String(delivery.id || ''))

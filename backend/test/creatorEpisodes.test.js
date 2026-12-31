@@ -379,7 +379,11 @@ test('a season blanket agreement admits a delivered episode only with an approve
   assert.doesNotThrow(() => validateCreatorActionRequest(...signed(delivered())));
   // A signed episode published from a later delivery revision.
   assert.doesNotThrow(() => validateCreatorActionRequest(...signed(delivered((p) => { p.coverage.signedEpisode = true; p.coverage.delivery = null; }))));
+  // A multi-season agreement covers every season in its stated range, and nothing outside it.
+  const season = (number, through) => (p) => { p.episode.seasonNumber = number; p.coverage.throughSeason = through; };
+  assert.doesNotThrow(() => validateCreatorActionRequest(...signed(delivered(season(10, 10)))));
   const refused = [
+    season(2, undefined), season(11, 10), season(0, 10), season(1, 0), season(2, '10'), season(2, 11), season(2, null),
     (p) => { delete p.coverage; },
     (p) => { p.coverage.kind = 'other'; },
     (p) => { p.coverage.signedSubmissionId = uuid(12); },
