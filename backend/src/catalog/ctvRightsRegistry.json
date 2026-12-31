@@ -796,6 +796,18 @@
   "rating": null,
   "master": "verified"
  },
+ "creator_episode_91db639d-d900-4764-86e2-a4710a91da06": {
+  "kind": "agreement",
+  "title": "Side Peace S1E7",
+  "agreement": "PCL2-S 070a550e (SignWell 0fa756f0, fully executed 2026-12-03; Season 1 episodes 1-8)",
+  "signed": "2026-12-03",
+  "ends": "2028-12-02",
+  "territory": "WORLDWIDE",
+  "services": "all-protv-apps",
+  "signer": "confirmed",
+  "rating": null,
+  "master": "verified"
+ },
  "creator_episode_c4da567d-288f-46fd-98ac-eda2e004bd6a": {
   "kind": "agreement",
   "title": "Mr. Ceasefire S1E1",
