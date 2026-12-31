@@ -92,6 +92,21 @@ test('preparing an episode creates a Mux asset with no playback address', async 
   assert.equal(isViewerEligible(doc), false);
 });
 
+test('an episode carries the rating and language recorded for its series, and only a known rating', async () => {
+  const prepared = async (metadata) => {
+    const h = harness();
+    const request = payload('episode_publishing');
+    if (metadata) request.project.metadata = metadata;
+    await h.service.execute(request);
+    return h.docs.get(`creator_episode_${uuid(101)}`);
+  };
+  const rated = await prepared({ language: ' English ', maturityRating: 'TV-PG' });
+  assert.deepEqual([rated.language, rated.maturityRating], ['English', 'TV-PG']);
+  const plain = await prepared(null);
+  assert.equal('maturityRating' in plain || 'language' in plain, false);
+  assert.equal('maturityRating' in await prepared({ language: 'English', maturityRating: 'anything' }), false);
+});
+
 test('preparing twice never creates a second asset', async () => {
   const h = harness();
   await h.service.execute(payload('episode_publishing'));

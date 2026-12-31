@@ -73,12 +73,23 @@ function validateEpisodeRequest(payload, now = Date.now()) {
   return payload;
 }
 
+// The language and maturity rating an Administrator recorded for the series, when the request states them.
+const RATINGS = new Set(['TV-Y', 'TV-Y7', 'TV-G', 'TV-PG', 'TV-14', 'TV-MA', 'G', 'PG', 'PG-13', 'R', 'NC-17', 'NR']);
+function episodeClassification(metadata) {
+  const language = typeof metadata?.language === 'string' ? metadata.language.trim() : '';
+  return {
+    ...(language && language.length <= 100 ? { language } : {}),
+    ...(RATINGS.has(metadata?.maturityRating) ? { maturityRating: metadata.maturityRating } : {}),
+  };
+}
+
 function episodeData({ project, episode, submission, authorization }) {
   return {
     contentType: 'EPISODE', title: episode.title, episodeTitle: episode.title, description: episode.synopsis,
     seriesId: project.id, seriesTitle: project.title, seasonId: episode.seasonId, seasonTitle: episode.seasonTitle,
     seasonNumber: episode.seasonNumber, episodeId: episode.id, episodeNumber: episode.number,
     category: project.genre || 'Independent', genre: project.genre || 'Independent',
+    ...episodeClassification(project.metadata),
     views: 0, createdBy: 'creator-agent',
     creatorProjectId: project.id, creatorSubmissionId: submission.id, creatorSubmissionRevision: submission.revision,
     creatorEpisodeId: episode.id, creatorMediaId: episode.media.assetId, creatorMediaSha256: episode.media.sha256,
