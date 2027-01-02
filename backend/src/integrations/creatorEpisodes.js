@@ -101,6 +101,16 @@ function episodeData({ project, episode, submission, authorization }) {
   };
 }
 
+// Delivering a later episode under a season blanket agreement records a new series revision, and scheduling then sends
+// every waiting episode from it. An episode already prepared from an earlier revision is the same episode when only
+// the revision moved forward and everything else it is bound to (video, hash, agreement, season, number) is unchanged.
+// The request itself was already checked against the signed agreement and its coverage (validateEpisodeRequest).
+function laterCoveredRevision(video, data, coverage) {
+  return coverage?.kind === 'season_blanket' && video.creatorSubmissionId !== data.creatorSubmissionId
+    && Number.isInteger(video.creatorSubmissionRevision) && data.creatorSubmissionRevision > video.creatorSubmissionRevision
+    && BINDING.every((key) => key === 'creatorSubmissionId' || video[key] === data[key]);
+}
+
 // Pure state transition shared by the Firestore transaction and test stores.
 function claimEpisode(existing, data, now, token) {
   const rebinding = existing && BINDING.some((key) => existing[key] !== data[key]);
@@ -160,12 +170,20 @@ class CreatorEpisodeService {
 
   async execute(payload) {
     const data = episodeData(payload);
+    const video = await this.adoptRevision(payload, data, await this.dependencies.getCreatorEpisode(data.creatorEpisodeId));
     if (payload.action === 'episode_publishing') return this.prepare(payload, data);
-    const video = await this.dependencies.getCreatorEpisode(data.creatorEpisodeId);
     if (!video) throw new Error('This episode has not been prepared in PROtv.');
     if (BINDING.some((key) => video[key] !== data[key])) throw new Error('This request does not match the prepared episode revision.');
     if (payload.action === 'episode_status') return publicationResult(await this.refresh(video));
     return payload.action === 'episode_release' ? this.release(payload, video) : this.unpublish(video);
+  }
+
+  async adoptRevision(payload, data, video) {
+    if (!video || payload.action === 'episode_unpublish' || !laterCoveredRevision(video, data, payload.coverage)) return video;
+    const updates = { creatorSubmissionId: data.creatorSubmissionId, creatorSubmissionRevision: data.creatorSubmissionRevision };
+    if (!await this.dependencies.updateCreatorEpisode(video.id, video, updates)) throw new Error('The episode changed while its revision was being updated. It will be tried again.');
+    await this.audit('episode_revision', video, `Same video and agreement; now bound to series revision ${data.creatorSubmissionRevision} (was ${video.creatorSubmissionRevision}).`);
+    return { ...video, ...updates };
   }
 
   async prepare(payload, data) {

@@ -378,6 +378,44 @@ test('playback catalogs hide unreleased episodes while approved premieres expose
   }
 });
 
+test('a later season delivery does not stop an unchanged episode from being prepared or released', async () => {
+  const later = (action, mutate, extra = {}) => {
+    const body = payload(action, 1, extra);
+    body.submission = { id: uuid(10), revision: 2, status: 'approved' };
+    body.episode.media.sourceUrl = body.episode.media.sourceUrl.replace(submissionId, uuid(10));
+    body.coverage = { kind: 'season_blanket', signedSubmissionId: submissionId, season: 1, authorizedEpisodes: 6, signedEpisode: true, delivery: null };
+    if (mutate) mutate(body);
+    return body;
+  };
+  const h = harness();
+  await h.service.execute(payload('episode_publishing'));
+  finishProcessing(h);
+  await h.service.execute(payload('episode_status'));
+  const release = { release: past() };
+  // Anything else that differs is still refused, and so is a later revision without season coverage.
+  for (const mutate of [
+    (p) => { p.episode.media.sha256 = 'b'.repeat(64); }, (p) => { p.episode.media.assetId = uuid(299); },
+    (p) => { p.project.contract.reference = 'ref-2'; }, (p) => { p.episode.number = 2; }, (p) => { delete p.coverage; },
+    (p) => { p.submission.revision = 1; },
+  ]) await assert.rejects(() => h.service.execute(later('episode_release', mutate, release)), /does not match/);
+  assert.equal(h.calls.playbackAdded, 0);
+  assert.equal((await h.service.execute(later('episode_release', null, release))).status, 'published');
+  const record = [...h.docs.values()][0];
+  assert.equal(record.creatorSubmissionId, uuid(10));
+  assert.equal(record.creatorSubmissionRevision, 2);
+  // The earlier revision cannot take it back.
+  await assert.rejects(() => h.service.execute(payload('episode_status')), /does not match/);
+  // An episode released once, then unpublished, can be prepared again from the later revision with no second asset.
+  const again = harness();
+  await again.service.execute(payload('episode_publishing'));
+  finishProcessing(again);
+  await again.service.execute(payload('episode_release', 1, release));
+  await again.service.execute(payload('episode_unpublish'));
+  assert.equal((await again.service.execute(later('episode_publishing'))).mediaReady, true);
+  assert.equal(again.calls.created, 1);
+  assert.equal((await again.service.execute(later('episode_release', null, release))).status, 'published');
+});
+
 test('a season blanket agreement admits a delivered episode only with an approved delivery of that exact video', () => {
   const deliveryRevision = uuid(10);
   const delivered = (mutate) => {
